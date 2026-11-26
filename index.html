@@ -938,6 +938,26 @@ html { touch-action: manipulation; }
 #form-msg .link-btn { padding: 4px 2px; }
 .fm-q { color: var(--ink); font-weight: 600; }
 
+.prev-t tr.prev-cpt th { text-align: left; font-size: 15px; font-weight: 800; padding-top: 14px; border-bottom: 0; }
+.prev-t tr.prev-cpt:first-child th { padding-top: 6px; }
+.prev-t tr.prev-sub th { padding-left: 10px; }
+.prev-t tr.prev-sub td.neg { font-weight: 700; }
+.prev-t tr.prev-fin th { padding-left: 10px; font-weight: 800; }
+.prev-t tr.prev-fin td { font-weight: 800; }
+.prev-t tr.prev-info th, .prev-t tr.prev-info td { font-weight: 500; }
+.ptard { color: var(--warn); font-weight: 700; }
+.ptard-sub { color: var(--warn); }
+
+.bul-acts { display: inline-flex; gap: 14px; flex-wrap: wrap; }
+.bul-imp { display: grid; gap: 10px; }
+.bul-imp h3 { margin: 0; }
+.bul-imp h4 { margin: 6px 0 0; }
+.bul-l { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.bul-props { display: grid; gap: 8px; }
+.bul-props .pa-check, .bul-f .pa-check { align-items: flex-start; }
+.bul-f { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.bul-f legend { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+
 </style>
 
 <div class="wrap">
@@ -1071,6 +1091,7 @@ html { touch-action: manipulation; }
     <div class="pa-panel" id="pa-rempl" data-pa-panel="rempl" hidden></div>
     <div class="pa-panel" id="pa-prevision" data-pa-panel="prevision" hidden></div>
     <div class="pa-panel" id="pa-paies" data-pa-panel="paies" hidden></div>
+    <input type="file" id="bul-file" accept="application/pdf,.pdf" hidden>
     <div class="pa-panel" id="pa-feuilles" data-pa-panel="feuilles" hidden></div>
     <div class="pa-panel" id="pa-modele" data-pa-panel="modele" hidden></div>
   </section>
@@ -1138,7 +1159,7 @@ html { touch-action: manipulation; }
     <p class="note">Remet l'application à zéro sur ce téléphone. Fais une sauvegarde avant.</p>
     <button class="btn ghost" id="wipe-btn" type="button">Tout effacer</button>
     <div class="confirm" id="wipe-confirm" hidden>Effacer toutes les données de ce téléphone ?<button type="button" class="link-btn danger" id="wipe-yes">Tout effacer</button><button type="button" class="link-btn" id="wipe-no">Annuler</button></div>
-    <p class="note app-v">Paie &amp; Budget · version 1.9</p>
+    <p class="note app-v">Paie &amp; Budget · version 1.11</p>
   </section>
   </div>
 
@@ -1581,6 +1602,14 @@ html { touch-action: manipulation; }
           h += '<p class="solde-sub">D\'ici le ' + esc(fmtShort.format(dateOf(av.p.fin))) + ' : <b class="' + (fin < 0 ? "neg" : "") + '">≈ ' + esc(eur.format(fin)) + "</b>, après " +
             [av.out ? esc(eur.format(av.out)) + " encore à passer" : "", av.inn ? esc(eur.format(av.inn)) + " de virement à recevoir" : ""].filter(Boolean).join(" et ") + ".</p>";
         }
+        /* Même point de départ que la prévision : avec ce qui reste des budgets du mois */
+        var cfgV = vcCfg(), prV = cfgV && cfgV.compte === compte && av && av.p ? prevision(compte) : null;
+        if (prV && prV.mois[0]) {
+          var finP = prV.mois[0].fin, fin0 = r2(i.montant - (av.out || 0) + (av.inn || 0));
+          if (Math.abs(fin0 - finP) > 0.5) h += '<p class="solde-sub">En comptant aussi ce qui reste de tes budgets du mois (' + esc(eur.format(r2(fin0 - finP))) + ') : <b class="' + (finP < 0 ? "neg" : "") + '">≈ ' + esc(eur.format(finP)) + "</b> le " + esc(fmtShort.format(dateOf(av.p.fin)).replace(/\.$/, "")) + ". C'est ton début de mois dans la prévision.</p>";
+        }
+        var su = suspectsDe(compte);
+        if (su.out > 0.5) h += '<p class="solde-sub ptard-sub">⚠ Dont ' + esc(eur.format(su.out)) + " datés d'avant ton relevé du " + esc(fmtShort.format(dateOf(su.jr)).replace(/\.$/, "")) + ' et pas cochés : s\'ils sont déjà passés, coche-les.' + (ro ? "" : ' <button type="button" class="link-btn" data-voir-apasser="1">Voir À passer</button>') + "</p>";
         if (i.attente) h += '<p class="solde-sub">Dont ' + esc(eur.format(i.attente)) + " de dépenses en attente, pas encore passées à la banque.</p>";
         var pr = projection(compte);
         if (pr) { S.courbes = S.courbes || {}; S.courbes[compte] = pr; h += alerteHTML(compte, pr) + courbeHTML(compte, pr) + joursHTML(pr); }
@@ -1813,7 +1842,11 @@ html { touch-action: manipulation; }
   /* Date approximative d'un prélèvement dans le mois, d'après son texte « jour » */
   function itemDate(p, x) {
     var j = String(x.jour || ""), day = null;
-    if (/paie/i.test(j)) return dateOf(p.debut);
+    if (/paie/i.test(j)) {
+      var sal = (p.revenus || []).filter(function (r) { return r.lien === "bulletin" && r !== x && !/paie/i.test(String(r.jour || "")); })[0], ds = sal ? itemDate(p, sal) : null;
+      return ds && ds >= dateOf(p.debut) ? ds : dateOf(p.debut);
+    }
+    if (/fin du mois|dernier jour/i.test(j)) { var s0 = dateOf(p.debut); return new Date(s0.getFullYear(), s0.getMonth() + 1, 0); }
     if (/1er|début/i.test(j)) day = 1;
     else { var m = j.match(/(\d{1,2})/); if (m) day = Number(m[1]); }
     if (!day) return null;
@@ -1842,6 +1875,7 @@ html { touch-action: manipulation; }
     box.innerHTML = groups.map(function (g) {
       var mine = items.filter(function (it) { return (it.x.compte || "") === (g[0] || ""); });
       if (!mine.length) return "";
+      var jrG = jourReleve(g[0]);
       var todo = mine.filter(function (it) { return !it.x.passe; })
         .sort(function (a, b) { return (a.d ? a.d.getTime() : 9e15) - (b.d ? b.d.getTime() : 9e15); });
       var sum = todo.reduce(function (s, it) { return s + (Number(it.x.montant) || 0); }, 0);
@@ -1851,7 +1885,7 @@ html { touch-action: manipulation; }
         var when = it.d ? "~" + fmtShort.format(it.d) : (it.x.jour || "");
         var btn = ro ? '<span class="chk ro" aria-hidden="true">✓</span>'
           : '<button type="button" class="chk" data-pass="' + it.ln + ":" + it.i + '" aria-label="Marquer comme passé : ' + esc(it.x.libelle) + '">✓</button>';
-        var k = it.ln + ":" + it.i, txt = '<span class="pname">' + esc(it.x.libelle + ech) + '</span><span class="pdate">' + esc(when || "Ajouter une date") + "</span>";
+        var k = it.ln + ":" + it.i, txt = '<span class="pname">' + esc(it.x.libelle + ech) + '</span><span class="pdate">' + esc(when || "Ajouter une date") + (enRetard(it.d, jrG) ? ' · <b class="ptard">déjà prélevée ?</b>' : "") + "</span>";
         return '<div class="prow">' + btn + (ro ? "<div>" + txt + "</div>" : '<button type="button" class="pedit" data-pedit="' + k + '" aria-label="Changer la date ou le montant : ' + esc(it.x.libelle) + '">' + txt + "</button>") +
           '<span class="pamt">' + esc(eur.format(Number(it.x.montant) || 0)) + "</span></div>" + (S.pEdit && S.pEdit.k === k && !ro ? pEditHTML(p, it) : "");
       }).join("");
@@ -1861,12 +1895,12 @@ html { touch-action: manipulation; }
     function when(it) { return it.d ? "~" + fmtShort.format(it.d) : (it.x.jour || ""); }
     if (virs.length) box.innerHTML += '<div class="pgroup"><div class="phead"><h3>Virements entre vos comptes</h3><span class="psum"></span></div>' + virs.map(function (it) {
       var btn = ro ? '<span class="chk ro" aria-hidden="true">✓</span>' : '<button type="button" class="chk" data-vir="' + it.i + '" aria-label="Marquer comme fait : ' + esc(it.x.libelle || "virement") + '">✓</button>';
-      return '<div class="prow">' + btn + '<div><div class="pname">' + esc((it.x.de || "?") + " → " + (it.x.vers || "?")) + '</div><div class="pdate">' + esc([it.x.libelle, when(it)].filter(Boolean).join(" · ")) + '</div></div><span class="pamt">' + esc(eur.format(Number(it.x.montant) || 0)) + "</span></div>";
+      return '<div class="prow">' + btn + '<div><div class="pname">' + esc((it.x.de || "?") + " → " + (it.x.vers || "?")) + '</div><div class="pdate">' + esc([it.x.libelle, when(it)].filter(Boolean).join(" · ")) + (enRetard(it.d, jourReleve(it.x.de) || jourReleve(it.x.vers)) ? ' · <b class="ptard">déjà fait ?</b>' : "") + '</div></div><span class="pamt">' + esc(eur.format(Number(it.x.montant) || 0)) + "</span></div>";
     }).join("") + "</div>";
     if (revs.length) box.innerHTML += '<div class="pgroup"><div class="phead"><h3>Rentrées à recevoir</h3><span class="psum"></span></div>' + revs.map(function (it) {
       var m = revAmount(p, it.x), est = !!lienPaie(p.id, it.x) || /estim/i.test(String(it.x.etiquette || ""));
       var btn = ro ? '<span class="chk ro" aria-hidden="true">✓</span>' : '<button type="button" class="chk" data-recu="' + it.i + '" aria-label="Marquer comme reçu : ' + esc(it.x.libelle) + '">✓</button>';
-      var row = '<div class="prow">' + btn + '<div><div class="pname">' + esc(it.x.libelle) + '</div><div class="pdate">' + esc([libCompte(it.x.compte), when(it)].filter(Boolean).join(" · ")) + '</div></div><span class="pamt">' + (est ? "≈ " : "") + esc(eur.format(m)) + "</span>";
+      var row = '<div class="prow">' + btn + '<div><div class="pname">' + esc(it.x.libelle) + '</div><div class="pdate">' + esc([libCompte(it.x.compte), when(it)].filter(Boolean).join(" · ")) + (enRetard(it.d, jourReleve(it.x.compte)) ? ' · <b class="ptard">déjà reçue ?</b>' : "") + '</div></div><span class="pamt">' + (est ? "≈ " : "") + esc(eur.format(m)) + "</span>";
       if (S.recuEdit === it.i && !ro) row += '<form class="recu-form" data-recu-form="' + it.i + '" novalidate><span class="note">Montant reçu</span><input name="m" inputmode="decimal" autocomplete="off" value="' + esc(num2.format(m)) + '" aria-label="Montant reçu"><button type="submit" class="mini">Reçu</button><button type="button" class="mini ghost" data-recu-cancel="1">Annuler</button></form>';
       return row + "</div>";
     }).join("") + "</div>";
@@ -2572,7 +2606,8 @@ html { touch-action: manipulation; }
   function pPaies() {
     if (S.failed) return paUnavailable();
     if (!paReady()) return paLoading();
-    let h = `<div class="sec-head"><h2>Bulletins reçus</h2>${canW() && !P.adding.bulletin ? '<button class="link-btn" type="button" data-pa="new-bulletin">+ Saisir un bulletin</button>' : ""}</div>`;
+    let h = `<div class="sec-head"><h2>Bulletins reçus</h2>${canW() && !P.adding.bulletin ? '<span class="bul-acts"><button class="link-btn" type="button" data-bul="choisir">Importer le PDF</button><button class="link-btn" type="button" data-pa="new-bulletin">+ Saisir</button></span>' : ""}</div>`;
+    h += bulImportHTML();
     if (P.adding.bulletin) h += `<div class="pa-card"><span class="eyebrow">Nouveau bulletin</span>${bulletinForm(null)}</div>`;
     const bs = sortedBulletins();
     if (!bs.length && !P.adding.bulletin) h += '<div class="pa-empty"><h3>Aucun bulletin pour l’instant</h3><p>Ajoute tes bulletins de salaire ici : l’application les relie aux feuilles d’heures qu’ils paient et compare avec ce qui était prévu.</p></div>';
@@ -3940,6 +3975,200 @@ html { touch-action: manipulation; }
     paBusy(form, false);
     if (ok) { P.adding.bulletin = false; P.editBulletin = null; P.open.add("b:" + bid); paClean(); }
   }
+
+  /* ---------- 1.11 : importer un bulletin de paie en PDF ----------
+     Lu sur le téléphone (pdf.js) : lignes, brut, cotisations, net, impôt, date de paiement.
+     Comparé aux feuilles d'heures, il propose de mettre le modèle et le budget à jour. */
+  const BUL_MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  const bulNorm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+  const BUL_NB = /^[+\-−]?\s?\d{1,3}(?:[\s  ]\d{3})*[.,]\d{2,4}$/;
+  const bulNb = s => { const t = String(s).replace(/[\s  ]/g, "").replace("−", "-").replace(",", "."); const n = Number(t); return isFinite(n) ? n : null; };
+  const BUL_CODES = [[/heures? supp.*25.*non exo/, "HS_NE"], [/prime de quart sur heures sup/, "QUART_HS"], [/heures? supp.*25/, "HS_EXO"], [/retenue quart/, "RET_QUART"], [/heures de pao/, "PAO"], [/incommode/, "INCOMMODES"],
+    [/heures de rappel/, "RAPPEL"], [/heures d'appel/, "APPEL"], [/feri.*233/, "FERIES_233"], [/feri/, "FERIES"], [/penible/, "PENIBLES"], [/habillage/, "HABILLAGE"], [/remplacement/, "REMPLACEMENT"], [/ticket flexibilit/, "TF"]];
+  function bulCode(lib) {
+    const n = bulNorm(lib);
+    for (const [re, c] of BUL_CODES) if (re.test(n) && rubOf(c)) return c;
+    const r = rubs().find(x => bulNorm(x.libelle) === n); return r ? r.code : null;
+  }
+  function bulPages(file) {
+    return impChargerPdf().then(lib => file.arrayBuffer().then(buf => lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise)).then(doc => {
+      const pages = []; let k = 0;
+      const suivante = () => { if (k >= doc.numPages) return Promise.resolve(pages); k++; return doc.getPage(k).then(pg => pg.getTextContent().then(tc => { pages.push(tc.items.filter(it => it.str && it.str.trim()).map(it => ({ s: it.str.trim(), x: it.transform[4], y: it.transform[5], w: it.width }))); })).then(suivante); };
+      return suivante();
+    });
+  }
+  /* Lit les pages : lignes regroupées par hauteur, nombres rangés dans les colonnes Base / Taux / À déduire / À payer */
+  function bulLire(pages) {
+    const r = { lignes: [], nonSoumis: [], pee: [], brut: null, cotisations: null, netAvantImpot: null, netImposable: null, pas: null, tauxPAS: null, netPaye: null, mois: null, datePaiement: null };
+    let phase = "elements";
+    for (const items of pages) {
+      const rows = [];
+      items.slice().sort((a, b) => b.y - a.y || a.x - b.x).forEach(it => { const row = rows.find(rw => Math.abs(rw.y - it.y) < 2.5); if (row) row.items.push(it); else rows.push({ y: it.y, items: [it] }); });
+      rows.forEach(rw => rw.items.sort((a, b) => a.x - b.x));
+      const txt = rows.map(rw => rw.items.map(i => i.s).join(" ")).join("\n");
+      const mp = txt.match(/P[ée]riode\s*:\s*([A-Za-zéèêûôàç]+)\s+(\d{4})/i); if (mp && !r.mois) { const k = BUL_MOIS.indexOf(bulNorm(mp[1])); if (k >= 0) r.mois = mp[2] + "-" + pad(k + 1); }
+      const dp = txt.match(/Paiement le (\d{2})\/(\d{2})\/(\d{4})/i); if (dp) r.datePaiement = dp[3] + "-" + dp[2] + "-" + dp[1];
+      const head = rows.find(rw => /el[ée]ments de paie/i.test(rw.items.map(i => i.s).join(" ")) && rw.items.some(i => /payer/i.test(i.s)));
+      if (!head) continue;
+      const col = n => { const it = head.items.find(i => n.test(i.s)); return it ? it.x + it.w : null; };
+      const cols = [["base", col(/^base$/i)], ["taux", col(/^taux$/i)], ["deduire", col(/d[ée]duire/i)], ["payer", col(/payer/i)]].filter(c => c[1] != null);
+      const patr = head.items.find(i => /patronal/i.test(i.s)), limite = patr ? patr.x - 8 : Infinity, hb = head.items.find(i => /^base$/i.test(i.s)), xBase = hb ? hb.x : Math.min(...cols.map(c => c[1])) - 20;
+      const fin = rows.find(rw => rw.y < head.y && rw.items.some(i => /^heures$/i.test(i.s)) && rw.items.some(i => /^brut$/i.test(i.s)));
+      rows.filter(rw => rw.y < head.y - 1 && (!fin || rw.y > fin.y + 1)).forEach(rw => {
+        const lab = rw.items.filter(i => i.x < xBase - 10 && !BUL_NB.test(i.s)).map(i => i.s).join(" ").trim();
+        const v = {}; let n = 0;
+        rw.items.forEach(i => { if (!BUL_NB.test(i.s) || i.x + i.w <= xBase - 15 || i.x > limite) return; const re = i.x + i.w; let best = null; cols.forEach(c => { if (!best || Math.abs(c[1] - re) < Math.abs(best[1] - re)) best = c; }); if (best && Math.abs(best[1] - re) < 30) { v[best[0]] = bulNb(i.s); n++; } });
+        if (!lab) return;
+        const l = bulNorm(lab), ligne = { libelle: lab, base: v.base != null ? v.base : null, taux: v.taux != null ? v.taux : null, deduire: v.deduire || 0, payer: v.payer || 0 };
+        if (/^salaire brut/.test(l)) { r.brut = v.payer; phase = "cotis"; return; }
+        if (/^total des cotisations/.test(l)) { r.cotisations = v.deduire; phase = "apres"; return; }
+        if (/^net a payer avant impot/.test(l)) { r.netAvantImpot = v.payer; phase = "impot"; return; }
+        if (/prelev.*a la source/.test(l) && /impot/.test(l)) { r.netImposable = v.base; r.tauxPAS = v.taux != null ? Math.abs(v.taux) / 100 : null; r.pas = v.deduire; return; }
+        if (/^net paye$/.test(l)) { r.netPaye = v.payer; return; }
+        if (!n || (!ligne.payer && !ligne.deduire)) return;
+        if (phase === "elements") r.lignes.push(ligne);
+        else if (phase === "apres") { if (/pee|versement libre|abondement/.test(l)) r.pee.push(ligne); else r.nonSoumis.push(ligne); }
+      });
+    }
+    const som = r2(r.lignes.reduce((s, l) => s + l.payer - l.deduire, 0));
+    r.ctlBrut = r.brut != null && Math.abs(som - r.brut) < 0.02;
+    r.ctlNet = r.netAvantImpot != null && r.pas != null && r.netPaye != null && Math.abs(r.netAvantImpot - r.pas - r.netPaye) < 0.02;
+    r.lignes.forEach(l => { l.montant = r2(l.payer - l.deduire); l.code = bulCode(l.libelle); });
+    return r;
+  }
+  /* Ce que le bulletin change : modèle (montants, taux, impôt), rubriques non payées, date de la paie dans le budget */
+  function bulPropositions(b, fs) {
+    const m = P.modele || {}, props = [], ega = (a, c) => bulNorm(a) === bulNorm(c);
+    (m.fixes || []).forEach((f, i) => { const l = b.lignes.find(x => ega(x.libelle, f.libelle) && x.payer); if (l && Math.abs(l.payer - N(f.montant)) > 0.004) props.push({ id: "f" + i, k: "fixe", i, lib: f.libelle, avant: N(f.montant), apres: l.payer }); });
+    (m.nonSoumis || []).forEach((f, i) => { const l = b.nonSoumis.find(x => ega(x.libelle, f.libelle) && x.payer); if (l && Math.abs(l.payer - N(f.montant)) > 0.004) props.push({ id: "n" + i, k: "nonSoumis", i, lib: f.libelle, avant: N(f.montant), apres: l.payer }); });
+    const vus = {};
+    b.lignes.forEach(l => { if (!l.code || l.taux == null || vus[l.code]) return; vus[l.code] = 1; const r = rubOf(l.code); if (r && r.unite !== "€" && Math.abs(Number(l.taux) - N(r.taux)) > 0.00005) props.push({ id: "t" + l.code, k: "taux", code: l.code, lib: r.libelle, avant: N(r.taux), apres: Number(l.taux) }); });
+    if (b.tauxPAS != null && Math.abs(b.tauxPAS - N(m.tauxPAS)) > 0.00005) props.push({ id: "pas", k: "pas", lib: "Taux de prélèvement à la source", avant: N(m.tauxPAS), apres: b.tauxPAS });
+    const qF = withDerived(sumQ(fs)), qB = {};
+    b.lignes.forEach(l => { if (l.code && l.base != null) qB[l.code] = (qB[l.code] || 0) + Number(l.base); });
+    Object.keys(qF).forEach(c => { const r = rubOf(c); if (r && r.controle === false && N(qF[c]) > 0 && !qB[c] && N(r.taux)) props.push({ id: "z" + c, k: "zero", code: c, lib: r.libelle, qte: N(qF[c]), unite: r.unite }); });
+    if (b.datePaiement && Number(b.datePaiement.slice(8, 10)) >= 25) {
+      const pid = addMonths(b.mois, 1), per = S.periods.find(p => p.id === pid);
+      const lignes = per ? (per.revenus || []).filter(x => x.lien === "bulletin" && !/fin du mois/i.test(String(x.jour || ""))) : [];
+      if (lignes.length) props.push({ id: "date", k: "date", lib: lignes[0].libelle, jour: Number(b.datePaiement.slice(8, 10)) });
+    }
+    return props;
+  }
+  function bulPropTxt(x) {
+    if (x.k === "fixe" || x.k === "nonSoumis") return x.lib + " : " + fe(x.avant) + " → " + fe(x.apres);
+    if (x.k === "taux") return x.lib + " : taux " + num(x.avant, 4) + " → " + num(x.apres, 4);
+    if (x.k === "pas") return x.lib + " : " + pct(x.avant) + " → " + pct(x.apres);
+    if (x.k === "zero") return "Ne plus compter « " + x.lib + " » dans les estimations : " + qtyStr(x.qte, x.unite) + " sur tes feuilles, rien sur le bulletin";
+    if (x.k === "date") return "Ta paie arrive le " + x.jour + " : la placer en fin de mois dans le budget (" + x.lib + "), et les virements « à la paie » avec elle";
+    return "";
+  }
+  function bulImportHTML() {
+    const I = P.bulImport; if (!I) return "";
+    if (I.etape === "lecture") return '<div class="pa-card bul-imp"><span class="eyebrow">Bulletin</span><p class="pa-cap">Lecture du PDF… La première fois, il faut du réseau pour charger le lecteur de PDF.</p></div>';
+    if (I.etape === "erreur") return `<div class="pa-card bul-imp"><span class="eyebrow">Bulletin</span><p class="pa-alert warn">${esc(I.msg)}</p><div class="pa-actions"><button class="mini ghost" type="button" data-bul="fermer">Fermer</button></div></div>`;
+    const b = I.b, deja = P.bulletins.find(x => x.mois === b.mois), cands = P.feuilles.filter(f => (!isPaid(f) && (!paiePrevue(f) || paiePrevue(f) <= b.mois)) || f.bulletin === (deja && deja.id) || I.lier.has(f.id)).sort(asc);
+    const lies = cands.filter(f => I.lier.has(f.id)), est = lies.length ? estimer(lies) : null;
+    const ligneM = (t, p, r) => `<tr><td>${t}</td>${est ? `<td class="r pa-estv">${fe(p)}</td>` : ""}<td class="r">${fe(r)}</td>${est ? `<td class="r">${isNum(p) && isNum(r) ? sEur(r - p) : "—"}</td>` : ""}</tr>`;
+    let h = `<div class="pa-card bul-imp"><span class="eyebrow">Bulletin lu · ${esc(I.nom)}</span><h3>${esc(monthLabel(b.mois))} · net payé ${fe(b.netPaye)}</h3>`;
+    h += `<p class="pa-cap">${b.datePaiement ? "Payé le " + esc(dLabel(b.datePaiement)) + " · " : ""}brut ${fe(b.brut)} · impôt ${fe(b.pas)}${b.tauxPAS != null ? " (" + pct(b.tauxPAS) + ")" : ""}</p>`;
+    h += b.ctlBrut && b.ctlNet ? '<p class="imp-ctrl ok">✓ Bulletin lu en entier : les lignes font bien le brut, et le net payé tombe juste.</p>'
+      : '<p class="imp-ctrl warn">⚠ Le bulletin n\'est pas lu en entier : ' + esc([!b.ctlBrut ? "les lignes ne font pas le brut" : "", !b.ctlNet ? "le net payé ne tombe pas juste" : ""].filter(Boolean).join(", ")) + ". Vérifie les montants avant d'enregistrer.</p>";
+    if (deja) h += `<p class="pa-hint">Un bulletin de ${esc(monthLabel(b.mois).toLowerCase())} est déjà enregistré : il sera remplacé.</p>`;
+    h += `<h4>${est ? "Prévu et reçu" : "Montants"}</h4><div class="pa-tw"><table class="pa-tbl"><thead><tr><th></th>${est ? '<th class="r">Prévu</th>' : ""}<th class="r">Reçu</th>${est ? '<th class="r">Écart</th>' : ""}</tr></thead><tbody>` +
+      ligneM("Salaire brut", est && est.brut, b.brut) + ligneM("Net avant impôt", est && est.net, b.netAvantImpot) + ligneM("Prélèvement à la source", est && est.pas, b.pas) + ligneM("<b>Net payé</b>", est && est.netPaye, b.netPaye) + "</tbody></table></div>";
+    const qF = withDerived(sumQ(lies)), qB = {};
+    b.lignes.forEach(l => { if (l.code && l.base != null) qB[l.code] = (qB[l.code] || 0) + Number(l.base); });
+    const codes = Array.from(new Set(Object.keys(qF).concat(Object.keys(qB)))).filter(c => rubOf(c));
+    const diffs = codes.filter(c => Math.abs(N(qF[c]) - N(qB[c])) > 0.009);
+    if (lies.length) h += diffs.length ? `<h4>Heures et primes</h4><ul class="bul-l">${diffs.map(c => { const r = rubOf(c); return `<li><b>${esc(r.libelle)}</b> : ${qtyStr(N(qF[c]), r.unite)} sur tes feuilles, ${N(qB[c]) ? qtyStr(N(qB[c]), r.unite) : "rien"} sur le bulletin.</li>`; }).join("")}</ul>`
+      : '<p class="imp-ctrl ok">✓ Toutes les heures et primes de tes feuilles sont payées.</p>';
+    h += "<h4>Ce que je mets à jour</h4>" + (I.props.length ? `<div class="bul-props">${I.props.map(x => `<label class="pa-check"><input type="checkbox" data-bul-prop="${esc(x.id)}" ${I.non.has(x.id) ? "" : "checked"}> <span>${esc(bulPropTxt(x))}</span></label>`).join("")}</div>`
+      : '<p class="pa-cap">Ton modèle est déjà à jour : les montants et les taux de ce bulletin sont les mêmes.</p>');
+    h += '<p class="pa-cap">Ta paie dans le budget de ' + esc(monthLabel(addMonths(b.mois, 1)).toLowerCase()) + " prendra le vrai montant : " + fe(b.netPaye) + ".</p>";
+    if (cands.length) h += `<fieldset class="bul-f"><legend>Feuilles payées sur ce bulletin</legend>${cands.map(f => `<label class="pa-check"><input type="checkbox" data-bul-lier="${esc(f.id)}" ${I.lier.has(f.id) ? "checked" : ""}> <span>${esc(f.libelle || "Feuille")}</span></label>`).join("")}</fieldset>`;
+    h += `<div class="pa-actions"><button class="mini" type="button" data-bul="enregistrer">Enregistrer le bulletin</button><button class="mini ghost" type="button" data-bul="fermer">Annuler</button></div></div>`;
+    return h;
+  }
+  function bulOuvrirFichier(file) {
+    if (!file) return;
+    P.bulImport = { etape: "lecture" }; P.tab = "paies"; paRender();
+    bulPages(file).then(pages => {
+      const b = bulLire(pages);
+      if (!b.mois || b.netPaye == null) { P.bulImport = { etape: "erreur", msg: "Je n'ai pas trouvé le mois ou le net payé dans ce PDF. Est-ce bien un bulletin de salaire ? Tu peux le saisir à la main avec « + Saisir un bulletin »." }; paRender(); return; }
+      const deja = P.bulletins.find(x => x.mois === b.mois);
+      const lier = new Set(P.feuilles.filter(f => (!isPaid(f) && paiePrevue(f) === b.mois) || (deja && f.bulletin === deja.id)).map(f => f.id));
+      const fs = P.feuilles.filter(f => lier.has(f.id));
+      P.bulImport = { etape: "revue", b, nom: file.name || "bulletin.pdf", lier, props: bulPropositions(b, fs), non: new Set() };
+      paRender();
+    }).catch(err => { P.bulImport = { etape: "erreur", msg: "Le PDF n'a pas pu être lu" + (navigator.onLine === false ? " : la première fois, il faut du réseau pour charger le lecteur." : ".") }; paRender(); });
+  }
+  async function bulEnregistrer() {
+    const I = P.bulImport; if (!I || I.etape !== "revue") return;
+    const b = I.b, deja = P.bulletins.find(x => x.mois === b.mois), bid = deja ? deja.id : uniqueBid(b.mois);
+    const lies = P.feuilles.filter(f => I.lier.has(f.id)), est = lies.length ? estimer(lies) : null, props = I.props.filter(x => !I.non.has(x.id));
+    const notes = props.filter(x => x.k === "zero").map(x => x.lib + " : " + qtyStr(x.qte, x.unite) + " sur les feuilles, non payés.");
+    const rubriques = b.lignes.map(l => { const o = { libelle: l.libelle, montant: l.montant }; if (l.base != null) o.base = l.base; if (l.taux != null) o.taux = l.taux; if (l.code) o.code = l.code; return o; })
+      .concat(b.cotisations != null ? [{ libelle: "Cotisations et contributions salariales", montant: -b.cotisations }] : [])
+      .concat(b.nonSoumis.concat(b.pee).map(l => ({ libelle: l.libelle, montant: r2(l.payer - l.deduire) })));
+    const body = { mois: b.mois, datePaiement: b.datePaiement, brut: b.brut, cotisations: b.cotisations, netAvantImpot: b.netAvantImpot, netImposable: b.netImposable, pas: b.pas, tauxPAS: b.tauxPAS, netPaye: b.netPaye,
+      rubriques, source: "PDF « " + I.nom + " »", note: [deja && deja.note ? deja.note : "", notes.join(" ")].filter(Boolean).join(" "), ajoutePar: "import", cree: deja && deja.cree ? deja.cree : new Date().toISOString(), maj: new Date().toISOString() };
+    if (est) body.prevu = { brut: r2(est.brut), net: r2(est.net), imposable: r2(est.imposable), pas: r2(est.pas), netPaye: r2(est.netPaye), calculeLe: new Date().toISOString() };
+    let modele = null;
+    if (props.some(x => x.k !== "date") && P.modele) {
+      modele = strip(P.modele); modele.fixes = clone(modele.fixes || []); modele.nonSoumis = clone(modele.nonSoumis || []); modele.rubriques = clone(modele.rubriques || []);
+      let taux = false;
+      props.forEach(x => {
+        if (x.k === "fixe" && modele.fixes[x.i]) { modele.fixes[x.i].montant = x.apres; taux = true; }
+        if (x.k === "nonSoumis" && modele.nonSoumis[x.i]) { modele.nonSoumis[x.i].montant = x.apres; taux = true; }
+        if (x.k === "taux") { const r = modele.rubriques.find(y => y.code === x.code); if (r) { r.taux = x.apres; taux = true; } }
+        if (x.k === "pas") { modele.tauxPAS = x.apres; taux = true; }
+        if (x.k === "zero") { const r = modele.rubriques.find(y => y.code === x.code); if (r) { r.taux = 0; r.nonPaye = b.mois; } }
+      });
+      if (taux) modele.valableDepuis = b.mois;
+      modele.maj = new Date().toISOString(); modele.majPar = "import";
+    }
+    /* Budget : la paie en fin de mois (et les lignes « à la paie » avec elle) ; reçue si la date est passée */
+    const patchs = [], dp = props.find(x => x.k === "date"), pid0 = addMonths(b.mois, 1), passee = b.datePaiement && b.datePaiement <= todayISO();
+    S.periods.forEach(p => {
+      if (p.id < pid0 || (!dp && !(passee && p.id === pid0))) return;
+      const revs = clone(p.revenus || []); let ch = false;
+      revs.forEach(x => {
+        if (x.lien !== "bulletin") return;
+        if (dp && !/fin du mois/i.test(String(x.jour || ""))) { x.jour = "fin du mois"; ch = true; }
+        if (passee && p.id === pid0 && !x.recu) { x.recu = true; x.recuLe = b.datePaiement + "T12:00:00.000Z"; x.recuMontant = b.netPaye; ch = true; }
+      });
+      if (ch) patchs.push([p.id, revs]);
+    });
+    const ok = await run(async () => {
+      await S.db.doc("bulletins/" + bid).set(body);
+      for (const f of P.feuilles) {
+        const want = I.lier.has(f.id);
+        if (want && f.bulletin !== bid) await S.db.doc("feuilles/" + f.id).update({ bulletin: bid });
+        else if (!want && f.bulletin === bid) await S.db.doc("feuilles/" + f.id).update({ bulletin: null });
+      }
+      if (modele) await S.db.doc("config/modele").set(modele);
+      for (const pt of patchs) await S.db.doc("periodes/" + pt[0]).update({ revenus: pt[1] });
+    }, "Bulletin de " + monthLabel(b.mois).toLowerCase() + " enregistré : net payé " + fe(b.netPaye) + (props.length ? ", " + props.length + (props.length > 1 ? " mises à jour" : " mise à jour") : "") + ".");
+    if (ok) { P.bulImport = null; P.open.add("b:" + bid); paRender(); }
+  }
+  document.addEventListener("click", e => {
+    const t = e.target.closest && e.target.closest("[data-bul]"); if (!t) return;
+    const a = t.dataset.bul;
+    if (a === "choisir") { const inp = qs("#bul-file"); inp.value = ""; inp.click(); }
+    else if (a === "fermer") { P.bulImport = null; paRender(); }
+    else if (a === "enregistrer") bulEnregistrer();
+  });
+  document.addEventListener("change", e => {
+    const t = e.target; if (!t) return;
+    if (t.id === "bul-file") { bulOuvrirFichier(t.files && t.files[0]); return; }
+    if (!P.bulImport || P.bulImport.etape !== "revue") return;
+    if (t.dataset && t.dataset.bulProp) { if (t.checked) P.bulImport.non.delete(t.dataset.bulProp); else P.bulImport.non.add(t.dataset.bulProp); }
+    else if (t.dataset && t.dataset.bulLier) {
+      if (t.checked) P.bulImport.lier.add(t.dataset.bulLier); else P.bulImport.lier.delete(t.dataset.bulLier);
+      P.bulImport.props = bulPropositions(P.bulImport.b, P.feuilles.filter(f => P.bulImport.lier.has(f.id))); paRender();
+    }
+  });
+
   async function deleteBulletin(id) {
     const linked = feuillesDe(id);
     const ok = await run(async () => { for (const f of linked) await S.db.doc("feuilles/" + f.id).update({ bulletin: null }); await S.db.doc("bulletins/" + id).delete(); }, "Bulletin supprimé");
@@ -4468,7 +4697,7 @@ html { touch-action: manipulation; }
   })();
 
   /* ================= Version hors ligne : réglages, bienvenue, sauvegarde, premier mois, lignes du budget ================= */
-  var APP_VERSION = "1.9";
+  var APP_VERSION = "1.11";
   var ROULEMENT_TYPE = {"jours": ["1", "1", "2", "2", "2", "JNT", "R", "R", "JNT", "1", "1", "3", "3", "3", "JNT", "R", "JNT", "JN", "1", "2", "2", "3", "3", "JNT", "R", "JNT", "1", "1", "2", "2", "3", "3", "JNT", "JNT", "R"], "libelles": {"1": "1 · 6h–14h", "2": "2 · 14h–22h", "3": "3 · 22h–6h", "JN": "JN", "JNT": "JNT", "R": "R"}};
   var MODELE_VIERGE = {"decalage": 1, "rubriques": [{"code": "HS_NE", "libelle": "Heures sup. 25 % non exonérées", "unite": "h", "taux": 0}, {"code": "HS_EXO", "exo": true, "libelle": "Heures sup. 25 % exonérées", "unite": "h", "taux": 0}, {"code": "PAO", "libelle": "Heures de PAO", "unite": "h", "taux": 0}, {"code": "INCOMMODES", "libelle": "Heures incommodes 66 %", "unite": "h", "taux": 0}, {"code": "RAPPEL", "libelle": "Heures de rappel", "unite": "h", "taux": 0}, {"code": "APPEL", "libelle": "Heures d'appel", "unite": "h", "taux": 0}, {"code": "FERIES", "libelle": "Jours fériés payés 100 %", "unite": "h", "taux": 0}, {"code": "FERIES_233", "libelle": "Jours fériés payés 233 % (Noël, jour de l'an)", "unite": "h", "taux": 0}, {"code": "PENIBLES", "libelle": "Travaux pénibles 20 %", "unite": "h", "taux": 0}, {"code": "HABILLAGE", "libelle": "Habillage / déshabillage", "unite": "u", "taux": 0}, {"code": "REMPLACEMENT", "controle": false, "libelle": "Jours de remplacement", "unite": "jour", "taux": 0}, {"code": "QUART_HS", "derive": ["HS_NE", "HS_EXO"], "libelle": "Prime de quart sur heures sup.", "unite": "h", "taux": 0}, {"code": "RET_QUART", "derive": ["INCOMMODES"], "libelle": "Retenue quart", "unite": "h", "taux": 0}, {"code": "TF", "libelle": "Tickets flexibilité (8 h par TF)", "unite": "h", "taux": 0}], "fixes": [{"libelle": "Salaire de base", "montant": 0}, {"libelle": "Prime d'ancienneté", "montant": 0}, {"libelle": "Prime de transport P/I", "montant": 0}, {"libelle": "Prime de quart", "montant": 0}, {"libelle": "Prime mensuelle", "montant": 0}, {"imposable": false, "libelle": "Forfait prime de panier", "montant": 0}], "nonSoumis": [{"libelle": "Prime de transport NP/NI", "montant": 0}, {"libelle": "Prime panier non passible", "montant": 0}], "cotis": {"csgAjout": 0, "csgAssiette": 98.25, "csgDed": 6.8, "csgNonDed": 2.9, "deplafonnee": 0.4, "fixes": 0, "hsNetFiscal": 93.32, "pass": 4005, "plafonnee": 11.61, "reducHS": 10.66, "reintegration": 0, "t2": 8.45}, "tauxPAS": 0};
   var PROFIL = null;
@@ -4724,7 +4953,7 @@ html { touch-action: manipulation; }
     h += '<div class="row two"><label class="f"><span>Montant (€)</span><input name="m" inputmode="decimal" autocomplete="off" value="' + (m != null ? esc(num2.format(m)) : "") + '" placeholder="0,00"></label>';
     if (!isB) h += '<label class="f"><span>Compte</span><select name="c">' + COMPTES.map(function (c) { return '<option value="' + esc(c[0]) + '"' + (x.compte === c[0] ? " selected" : "") + ">" + esc(courtCompte(c[0])) + "</option>"; }).join("") + "</select></label>";
     h += "</div>";
-    if (!isB) h += '<label class="f"><span>Quand (facultatif)</span><input name="j" maxlength="30" autocomplete="off" value="' + esc(x.jour || "") + '" placeholder="ex. le 5, vers le 28"></label>';
+    if (!isB) h += '<label class="f"><span>Quand (facultatif)</span><input name="j" maxlength="30" autocomplete="off" value="' + esc(x.jour || "") + '" placeholder="ex. le 5, vers le 28, fin du mois"></label>';
     h += vcOptionsHTML(list, x, current());
     if (list === "revenus") h += '<label class="chkline"><input type="checkbox" name="sal"' + (x.lien === "bulletin" ? " checked" : "") + "> C'est mon salaire : le montant vient de « Ma paie »</label>";
     h += '<p class="form-msg" role="alert"></p><div class="acts"><button type="submit" class="mini">' + (idx < 0 ? "Ajouter" : "Enregistrer") + '</button><button type="button" class="mini ghost" data-ledcancel="1">Annuler</button>' +
@@ -7291,6 +7520,22 @@ html { touch-action: manipulation; }
     e.preventDefault(); S.editExp.toutes = b.dataset.catToutes === "1"; enregistrerEdition();
   });
 
+  /* Lignes du mois datées d'avant le dernier relevé et pas cochées : la banque les a peut-être déjà prises,
+     le solde relevé les contient alors déjà et elles seraient comptées deux fois */
+  function jourReleve(compte) { var i = soldeInfo(compte); return i ? isoOf(new Date(i.le)) : null; }
+  function enRetard(d, jr) { return !!(d && jr && isoOf(d) < jr); }
+  function suspectsDe(compte) {
+    var p = periodFor(todayISO()), jr = jourReleve(compte), r = { n: 0, out: 0, inn: 0, jr: jr, p: p };
+    if (!p || !jr) return r;
+    ["charges", "epargne"].forEach(function (ln) { (p[ln] || []).forEach(function (x) { if (x.compte === compte && !x.passe && (Number(x.montant) || 0) > 0 && enRetard(itemDate(p, x), jr)) { r.n++; r.out += Number(x.montant) || 0; } }); });
+    (p.virements || []).forEach(function (x) { if (x.fait || !(Number(x.montant) > 0) || !enRetard(itemDate(p, x), jr)) return; if (x.de === compte) { r.n++; r.out += Number(x.montant); } else if (x.vers === compte) { r.n++; r.inn += Number(x.montant); } });
+    (p.revenus || []).forEach(function (x) { if (x.compte === compte && !x.recu && revAmount(p, x) > 0 && enRetard(itemDate(p, x), jr)) { r.n++; r.inn += revAmount(p, x); } });
+    r.out = r2(r.out); r.inn = r2(r.inn);
+    return r;
+  }
+  function deNom(n) { return /^[aeiouyhéèêàâîôû]/i.test(n) ? "d'" + n : "de " + n; }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-voir-apasser]"); if (!b) return; showTab("budget"); showSub("apasser"); window.scrollTo(0, 0); });
+
   /* Prévision sur 3 mois, compte par compte */
   function moyennePaie() {
     var bs = sortedBulletins().filter(function (b) { return isNum(b.netPaye) && Number(b.netPaye) > 0; }).slice(0, 6);
@@ -7314,7 +7559,7 @@ html { touch-action: manipulation; }
     var seq = [cur].concat(S.periods.slice().sort(byDebut).filter(function (p) { return p.debut > cur.debut; }));
     while (seq.length < 4) seq.push(nextFrom(seq[seq.length - 1]));
     seq = seq.slice(0, 4);
-    var v = i.montant, out = [];
+    var v = i.montant, out = [], premNeg = null, plusBas = null;
     seq.forEach(function (p, k) {
       var ev = {}, lo = k === 0 ? t : p.debut;
       var add = function (d, m) { var key = !d ? p.fin : isoOf(d) < lo ? lo : isoOf(d) > p.fin ? p.fin : isoOf(d); ev[key] = (ev[key] || 0) + m; };
@@ -7337,36 +7582,43 @@ html { touch-action: manipulation; }
       var min = null;
       for (var d = lo, n = 0; d <= p.fin && n < 40; d = isoOf(new Date(dateOf(d).getFullYear(), dateOf(d).getMonth(), dateOf(d).getDate() + 1)), n++) {
         v += (ev[d] || 0) - rate - bj;
+        if (v < -0.5 && !premNeg) premNeg = { d: d, v: r2(v) };
+        if (!plusBas || v < plusBas.v) plusBas = { d: d, v: r2(v) };
         if (!min || v < min.v) min = { d: d, v: r2(v) };
       }
       out.push({ p: p, fin: r2(v), min: min, paie: paie, reste: st ? st.fin.reste : null, restos: st && st.get("restos") ? r2(st.get("restos").eff - st.get("restos").pris) : null });
     });
-    return { mois: out, parMois: r2(rate * 30.4), moy: moy, dec: decouvertDe(compte), conseil: conseil ? cfgC : null };
+    return { mois: out, parMois: r2(rate * 30.4), moy: moy, dec: decouvertDe(compte), conseil: conseil ? cfgC : null, depart: r2(i.montant), premNeg: premNeg, plusBas: plusBas, suspects: suspectsDe(compte) };
   }
   function previsionHTML() {
     var cpts = SUIVIS.filter(function (c) { return soldeInfo(c[0]); }); if (!cpts.length) return "";
     var pv = cpts.map(function (c) { return { c: c, pr: prevision(c[0]) }; }).filter(function (x) { return x.pr; }); if (!pv.length) return "";
     var mois = pv[0].pr.mois.slice(1), fmtM = new Intl.DateTimeFormat("fr-FR", { month: "short" }), alertes = [], ro = S.canWrite === false;
-    var h = '<div class="prev"><div class="prev-head"><h3>Prévision sur 3 mois</h3><span class="note">solde en fin de mois</span></div><div class="prev-scroll"><table class="prev-t"><thead><tr><th></th>' +
-      mois.map(function (m) { return "<th>fin " + esc(fmtM.format(dateOf(m.p.fin))) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    var sg = function (v) { return (v > 0.5 ? "+" : "") + eur0.format(Math.round(v)); };
+    var h = '<div class="prev"><div class="prev-head"><h3>Prévision sur 3 mois</h3><span class="note">mois par mois</span></div><div class="prev-scroll"><table class="prev-t"><thead><tr><th></th>' +
+      mois.map(function (m) { return "<th>" + esc(fmtM.format(dateOf(m.p.fin))) + "</th>"; }).join("") + "</tr></thead><tbody>";
     pv.forEach(function (x) {
-      var dit = false;
-      h += "<tr><th>" + esc(courtCompte(x.c[0])) + "</th>" + x.pr.mois.slice(1).map(function (m) {
+      var ms = x.pr.mois, cs = x.pr.conseil ? Number(x.pr.conseil.coussin) || 0 : null;
+      var su = x.pr.suspects;
+      if (su && su.out > 0.5) alertes.push({ t: "En " + fmtMonth.format(dateOf(su.p.fin)).split(" ")[0] + ", " + su.n + (su.n > 1 ? " lignes" : " ligne") + " " + deNom(courtCompte(x.c[0])) + " (" + eur0.format(Math.round(su.out)) + ") " + (su.n > 1 ? "ont leur date" : "a sa date") + " avant ton dernier relevé du " + fmtShort.format(dateOf(su.jr)).replace(/\.$/, "") + " et " + (su.n > 1 ? "ne sont pas cochées" : "n'est pas cochée") + ". Si la banque les a déjà prises, coche-les dans À passer : sinon elles sont comptées deux fois", voir: true });
+      if (x.pr.premNeg) alertes.push({ t: courtCompte(x.c[0]) + " passerait sous 0 vers le " + fmtShort.format(dateOf(x.pr.premNeg.d)).replace(/\.$/, "") + " et descendrait jusqu'à ≈ " + eur0.format(Math.round(x.pr.plusBas.v)) + " le " + fmtShort.format(dateOf(x.pr.plusBas.d)).replace(/\.$/, "") + (x.pr.dec != null && x.pr.plusBas.v < -x.pr.dec ? ", au-delà du découvert autorisé de " + eur0.format(x.pr.dec) : "") });
+      h += '<tr class="prev-cpt"><th colspan="' + (mois.length + 1) + '">' + esc(courtCompte(x.c[0])) + "</th></tr>";
+      h += '<tr class="prev-sub"><th>Début du mois</th>' + ms.slice(1).map(function (m, k) { var d0 = ms[k].fin; return '<td class="' + (d0 < 0 ? "neg" : "") + '">' + esc(eur0.format(Math.round(d0))) + "</td>"; }).join("") + "</tr>";
+      h += '<tr class="prev-sub"><th>Résultat</th>' + ms.slice(1).map(function (m, k) {
+        var res = r2(m.fin - ms[k].fin);
+        if (cs != null && res < cs - 0.5) alertes.push({ t: cap(fmtMonth.format(dateOf(m.p.fin)).split(" ")[0]) + (res < 0 ? " ferait perdre " + eur0.format(Math.round(-res)) + " à " + courtCompte(x.c[0]) : " ne laisserait que " + eur0.format(Math.round(res)) + " sur " + courtCompte(x.c[0])) + ", au lieu de garder au moins " + eur0.format(cs) });
+        var resA = Math.round(m.fin) - Math.round(ms[k].fin);   /* affiché : la soustraction tombe juste avec les montants arrondis */
+        return '<td class="' + (resA < 0 ? "neg" : resA > 0 ? "pos" : "") + '">' + esc(sg(resA)) + "</td>";
+      }).join("") + "</tr>";
+      h += '<tr class="prev-fin"><th>Fin du mois</th>' + ms.slice(1).map(function (m) {
         var bas = m.min && m.min.v < 0 && m.min.v < m.fin - 5;
-        if (m.min && m.min.v < 0 && !dit) { dit = true; alertes.push(courtCompte(x.c[0]) + " passerait sous 0 dès le " + fmtShort.format(dateOf(m.min.d)) + " (≈ " + eur0.format(Math.round(m.min.v)) + ")" + (x.pr.dec != null && m.min.v < -x.pr.dec ? ", au-delà du découvert autorisé" : "")); }
         return '<td class="' + (m.fin < 0 ? "neg" : "") + '">' + esc(eur0.format(Math.round(m.fin))) + (bas ? '<span class="prev-bas">↓ ' + esc(eur0.format(Math.round(m.min.v))) + "</span>" : "") + "</td>";
       }).join("") + "</tr>";
-      if (x.pr.conseil) {
-        var cs = Number(x.pr.conseil.coussin) || 0;
-        h += '<tr class="prev-sub"><th>Il te reste</th>' + x.pr.mois.slice(1).map(function (m) {
-          if (m.reste != null && m.reste < cs - 0.004) alertes.push("Fin " + fmtMonth.format(dateOf(m.p.fin)).split(" ")[0] + ", il ne te resterait que " + eur0.format(Math.round(m.reste)) + " sur " + courtCompte(x.c[0]) + ", moins que les " + eur0.format(cs) + " à garder");
-          return '<td class="' + (m.reste != null && m.reste < cs - 0.004 ? "neg" : "pos") + '">' + (m.reste == null ? "—" : esc(eur0.format(Math.round(m.reste)))) + "</td>";
-        }).join("") + "</tr>" +
-          '<tr class="prev-sub"><th>Restos, sorties</th>' + x.pr.mois.slice(1).map(function (m) { return "<td>" + (m.restos == null ? "—" : esc(eur0.format(Math.round(m.restos)))) + "</td>"; }).join("") + "</tr>";
-      }
+      if (x.pr.conseil) h += '<tr class="prev-sub prev-info"><th>Restos, sorties</th>' + ms.slice(1).map(function (m) { return "<td>" + (m.restos == null ? "—" : esc(eur0.format(Math.round(m.restos)))) + "</td>"; }).join("") + "</tr>";
     });
     h += "</tbody></table></div>";
-    if (alertes.length) h += alertes.slice(0, 3).map(function (a) { return '<p class="imp-ctrl warn"><span aria-hidden="true">⚠</span> ' + esc(a) + ".</p>"; }).join("");
+    if (alertes.length) h += alertes.slice(0, 4).map(function (a) { return '<p class="imp-ctrl warn"><span aria-hidden="true">⚠</span> ' + esc(a.t) + "." + (a.voir && !ro ? ' <button type="button" class="link-btn" data-voir-apasser="1">Voir À passer</button>' : "") + "</p>"; }).join("");
+    h += '<p class="note">Début du mois : ce que tu as sur le compte la veille du mois budgétaire. Résultat : ce qui rentre moins ce qui sort pendant le mois. Fin du mois = début + résultat. Restos, sorties : ton budget du mois.</p>';
     var xc = pv.filter(function (x) { return x.pr.conseil; })[0];
     if (xc) {
       var paies = xc.pr.mois.slice(1).filter(function (m) { return m.paie > 0; }).map(function (m) { return fmtM.format(dateOf(m.p.fin)) + " " + eur0.format(m.paie); });
