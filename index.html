@@ -1013,6 +1013,83 @@ html { touch-action: manipulation; }
 .evo-simv { color: var(--good); font-weight: 600; }
 .evo-simacts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
+.pa-seg button:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.reg-lignes { display: flex; flex-wrap: wrap; gap: 8px; }
+.reg-lignes .pa-pchip { position: relative; }
+.reg-lignes .pa-pchip input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
+.reg-av summary { cursor: pointer; color: var(--ink-2); font-size: 14px; padding: 4px 0; }
+.pa-jst { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.pa-jst.arat { outline: 2px solid var(--bad); outline-offset: 1px; }
+.pa-jhint { color: var(--ink); }
+.jst-v, .pl-j.jst-v, .pl-sem td.jst-v { background: #3f9b52; border-color: #3f9b52; color: #fff; }
+.jst-j, .pl-j.jst-j, .pl-sem td.jst-j { background: #f6d84a; border-color: #e0bd16; color: #1d1d1f; }
+.jst-o, .pl-j.jst-o, .pl-sem td.jst-o { background: #f2a33a; border-color: #e08a14; color: #1d1d1f; }
+.jst-u, .pl-j.jst-u, .pl-sem td.jst-u { background: #d3e6e8; border-color: #9cc5ca; color: var(--ink); }
+.pl-card, .pl-det { display: grid; gap: 10px; }
+.pl-head, .pl-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl-head h3, .pl-nav h3 { margin: 0; font-size: 17px; text-align: center; }
+.pl-head .mini, .pl-nav .mini { min-width: 44px; font-size: 20px; line-height: 1; }
+.pl-ligne { margin: -4px 0 0; text-align: center; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.pl-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.pl-cal > span { font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: .08em; color: var(--ink-2); }
+.pl-j { display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; min-height: 52px; padding: 4px 0 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.pl-j b { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.pl-j.fer b, .pl-fer, .pl-sem th.fer { color: var(--bad); }
+.pl-j.vac:not([class*="jst-"]) { background: #e3e6ec; }
+.pl-j.jst-v b, .pl-j.jst-v .pl-c, .pl-sem td.jst-v .pl-c { color: #fff; }
+.pl-j.auj { border: 2px solid var(--ink); }
+.pl-j.sel { box-shadow: 0 0 0 2px var(--accent); border-color: var(--accent); }
+.pl-j.arat { outline: 2px dashed var(--bad); outline-offset: -4px; }
+.pl-j small { font-size: 10px; font-weight: 700; color: var(--accent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-j.jst-v small { color: #fff; }
+.pl-c { font-weight: 800; font-size: 16px; line-height: 1.1; font-style: normal; }
+.pl-c.c1 { color: var(--good); }
+.pl-c.c2 { color: var(--bad); }
+.pl-c.c3 { color: var(--ink); }
+.pl-c.cx { color: #b0530f; }
+.pl-c.cr { color: var(--ink-2); display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12px; }
+.pl-c.cj { color: var(--ink); }
+.pl-leg { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); }
+.pl-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.pl-leg .pl-c { font-size: 13px; }
+.pl-leg .pl-c.cr { font-size: 10px; }
+.pl-sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); }
+.pl-sw.vac { background: #e3e6ec; }
+.pl-chips { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pl-chip { padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--ink); }
+.pl-chip.fer { background: #fbe3e1; color: var(--bad); }
+.pl-moi { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.pl-moi span { color: var(--ink-2); }
+.pl-feuille, .pl-autre { margin: 0; font-size: 14px; }
+.pl-jbloc { border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; font-size: 14px; }
+.pl-jbloc p { margin: 0; }
+.pl-jbloc.jst-v, .pl-det .pl-jbloc.jst-v { background: #e3f3e6; color: var(--ink); border-left: 4px solid #3f9b52; }
+.pl-jbloc.jst-j { background: #fdf6d3; color: var(--ink); border-left: 4px solid #e0bd16; }
+.pl-jbloc.jst-o { background: #fdebd3; color: var(--ink); border-left: 4px solid #f2a33a; }
+.pl-jbloc.jst-u { background: #e9f3f4; color: var(--ink); border-left: 4px solid #7fb3b8; }
+.pl-k { margin: 2px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.pl-sols { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pl-sol { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; display: grid; gap: 5px; }
+.pl-sol-h { font-size: 14.5px; }
+.pl-sol-v { font-size: 13.5px; font-weight: 600; }
+.pl-sol-v.ok { color: var(--good); }
+.pl-sol-v.rcl { color: var(--ink); }
+.pl-sol-v.warn { color: var(--bad); }
+.pl-sol-a { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-av { margin: 0; font-size: 12.5px; color: var(--ink-2); font-style: italic; }
+.pl-ok { color: var(--good); font-weight: 600; }
+.pl-sem { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; text-align: center; font-size: 12px; }
+.pl-sem th { font-weight: 600; color: var(--ink-2); padding: 2px 0; }
+.pl-sem th[scope="row"] { text-align: left; padding-left: 4px; width: 34px; }
+.pl-sem td { border-radius: 6px; padding: 4px 0; background: var(--surface); border: 1px solid var(--line); }
+.pl-sem td .pl-c { font-size: 14px; }
+.pl-sem td .pl-c.cr { font-size: 10px; }
+.pl-sem tr.moi th, .pl-sem tr.moi td { font-weight: 800; }
+.pl-sem tr.moi th { color: var(--accent); }
+.pl-sem tr.moi td:not([class*="jst-"]) { background: var(--accent-soft); border-color: var(--accent); }
+.pl-sem th.sel { color: var(--accent); }
+.pl-sem td.sel { box-shadow: inset 0 0 0 2px var(--accent); }
+
 </style>
 
 <div class="wrap">
@@ -1136,6 +1213,7 @@ html { touch-action: manipulation; }
     <p class="note">Feuilles d'heures, bulletins et estimation des prochaines paies. Chaque paie alimente le budget du mois suivant.</p>
     <div class="pa-seg" role="group" aria-label="Sections de la paie">
       <button type="button" data-pa-tab="saisie" aria-pressed="true">Saisie</button>
+      <button type="button" data-pa-tab="planning" aria-pressed="false">Planning</button>
       <button type="button" data-pa-tab="rempl" aria-pressed="false">Remplacement</button>
       <button type="button" data-pa-tab="prevision" aria-pressed="false">Prévision</button>
       <button type="button" data-pa-tab="paies" aria-pressed="false">Bulletins</button>
@@ -1143,6 +1221,7 @@ html { touch-action: manipulation; }
       <button type="button" data-pa-tab="modele" aria-pressed="false">Modèle</button>
     </div>
     <div class="pa-panel" id="pa-saisie" data-pa-panel="saisie"></div>
+    <div class="pa-panel" id="pa-planning" data-pa-panel="planning" hidden></div>
     <div class="pa-panel" id="pa-rempl" data-pa-panel="rempl" hidden></div>
     <div class="pa-panel" id="pa-prevision" data-pa-panel="prevision" hidden></div>
     <div class="pa-panel" id="pa-paies" data-pa-panel="paies" hidden></div>
@@ -1214,7 +1293,7 @@ html { touch-action: manipulation; }
     <p class="note">Remet l'application à zéro sur ce téléphone. Fais une sauvegarde avant.</p>
     <button class="btn ghost" id="wipe-btn" type="button">Tout effacer</button>
     <div class="confirm" id="wipe-confirm" hidden>Effacer toutes les données de ce téléphone ?<button type="button" class="link-btn danger" id="wipe-yes">Tout effacer</button><button type="button" class="link-btn" id="wipe-no">Annuler</button></div>
-    <p class="note app-v">Paie &amp; Budget · version 1.12</p>
+    <p class="note app-v">Paie &amp; Budget · version 1.13</p>
   </section>
   </div>
 
@@ -2387,7 +2466,7 @@ html { touch-action: manipulation; }
   /* ================= Paie : feuilles d'heures → bulletins (repris de « Le Bulletin ») ================= */
   var P = { modele: null, feuilles: [], bulletins: [], loaded: { modele: false, feuilles: false, bulletins: false },
             open: new Set(), dirty: null, dirtyEl: null, pending: false, adding: { feuille: false, bulletin: false }, editBulletin: null, tab: "saisie", saisieId: null, todayOpened: false, roulement: null, paoOpen: null };
-  var PA_TABS = ["saisie", "rempl", "prevision", "paies", "feuilles", "modele"];
+  var PA_TABS = ["saisie", "planning", "rempl", "prevision", "paies", "feuilles", "modele"];
   try { var savedPa = localStorage.getItem("paie-onglet"); if (PA_TABS.indexOf(savedPa) >= 0) P.tab = savedPa; } catch (e) {}
   const qs = (s, r) => (r || document).querySelector(s);
   const qsa = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -3430,6 +3509,8 @@ html { touch-action: manipulation; }
           s0: paoC ? "PAO : " + num(paoC) + " h ce cycle" : "", s: "cycle " + fmtShort.format(dateOf(f.debut)) + " → " + fmtShort.format(dateOf(f.fin)) });
       } else T.push({ k: "Feuille d'heures", go: "paie", pa: "saisie", v: small("Nouveau cycle"), s: "à créer" });
     } else T.push({ k: "Feuille d'heures", go: "paie", pa: "saisie", v: small("…") });
+    const pt = paReady() && P.roulement ? planningTuile() : null;
+    if (pt) T.push({ k: pt.k, go: pt.go, pa: pt.pa, v: small(pt.v), alert: pt.alert, s: pt.s });
     T.push({ k: "Remplacement", go: "paie", pa: "rempl", v: small("Vérifier un quart"), s: "repos, RCL, gain" });
     /* Ma paie : la prochaine, nette */
     const np0 = paReady() ? prochainePaie() : null, np = np0 && Number(np0.q.netPaye) > 0 ? np0 : null;
@@ -3466,7 +3547,8 @@ html { touch-action: manipulation; }
     const t = todayISO(), j = (f.jours || {})[iso], key = "d:" + iso, ps = poste(iso);
     const q = j ? j.q || {} : {};
     const chips = Object.keys(q).length ? qtyChips(q) : j && j.type ? "" : `<span class="pa-meta">${iso > t ? "À venir" : "Rien saisi"}</span>`;
-    const typeTag = j && j.type ? `<span class="pa-abs">${esc(TYPES_COURT[j.type] || j.type)}</span>` : "";
+    const jst = ps === "JN" ? jStatut(iso) : null, jAr = jst === "v" && j && j.type && TRAVAIL.indexOf(j.type) < 0 && !rattDe(iso);
+    const typeTag = (j && j.type ? `<span class="pa-abs">${esc(j.ratt ? "Rattrapage de J" : TYPES_COURT[j.type] || j.type)}</span>` : "") + (jst && jst !== "?" ? `<span class="pa-jst jst-${jst}${jAr ? " arat" : ""}">${jAr ? "J à rattraper" : jst === "v" ? "J obligatoire" : jst === "j" ? "J non obligatoire" : "J férié"}</span>` : "");
     const corrTag = dayChanged(f, iso) ? '<span class="pa-corr">Modifié</span>' : "";
     const paoTag = j && N((j.q || {})[PAO]) && !(j.pao && j.pao.length) ? '<span class="pa-corr">PAO à justifier</span>' : "";
     const posteTag = j && j.poste ? `<span class="pa-poste">${esc(j.poste === "SUP" ? "Suppl." : j.poste)}</span>` : "";
@@ -3485,6 +3567,7 @@ html { touch-action: manipulation; }
       <div class="pa-postes" role="radiogroup" aria-labelledby="${p}-ql">${[["", "Prévu · " + shiftLabel(ps)]].concat([["1", "Matin"], ["2", "Après-midi"], ["3", "Nuit"]].filter(o => o[0] !== ps)).map(o => `<label class="pa-pchip" for="${p}-qf-${o[0] || "prevu"}"><input type="radio" id="${p}-qf-${o[0] || "prevu"}" name="quartfait" value="${o[0]}" ${qf === o[0] ? "checked" : ""}><span>${esc(o[1])}</span></label>`).join("")}</div>` : ""}
       <div class="pa-plabel" id="${p}-pl">Poste tenu</div>
       <div class="pa-postes" role="radiogroup" aria-labelledby="${p}-pl">${[["", "Aucun"]].concat(Object.keys(POSTES).map(k => [k, POSTES[k]])).map(o => `<label class="pa-pchip" for="${p}-po-${o[0] || "aucun"}"><input type="radio" id="${p}-po-${o[0] || "aucun"}" name="poste" value="${o[0]}" ${pv === o[0] ? "checked" : ""}><span>${esc(o[1])}</span></label>`).join("")}</div>
+      ${jst ? `<p class="pa-hint pa-jhint">${esc(jHint(iso))} <button type="button" class="link-btn" data-pa="plan-voir" data-date="${iso}">Voir dans le planning</button></p>` : ""}${j && j.ratt ? `<p class="pa-hint pa-jhint">Rattrapage du J du ${esc(DAYF.format(dateOf(j.ratt)))}, payé comme un remplacement. <button type="button" class="link-btn" data-pa="plan-voir" data-date="${j.ratt}">Voir le J</button></p>` : ""}
       <p class="pa-hint" data-hab-hint>${esc(autoHint(iso, pv, q, j && j.type, qf))}</p>
       <p class="pa-hint pa-regle${regle0 && regle0.ok ? " ok" : ""}" data-regle>${esc(regle0 ? regle0.txt : "")}</p>
       <label for="${p}-type"${repos && !(j && j.type && TRAVAIL.indexOf(j.type) < 0) ? " hidden" : ""}>Journée<select id="${p}-type" name="type"><option value="">Travaillée</option>${Object.keys(TYPES).map(k => `<option value="${k}" ${j && j.type === k ? "selected" : ""}>${TYPES[k]}</option>`).join("")}</select></label>
@@ -3542,7 +3625,8 @@ html { touch-action: manipulation; }
     const r = dayFromForm(form, f, iso); if (r.err) { toast(r.err); return; }
     if (r.vide && !(f.jours || {})[iso]) { toast("Note au moins un poste, une heure, une prime ou un congé pour ce jour."); return; }
     paBusy(form, true);
-    const ok = await writeJour(f, iso, r.vide ? null : r.day, "Journée du " + cap(DAYF.format(dateOf(iso))) + " enregistrée");
+    const jOb = !r.vide && r.day.type && TRAVAIL.indexOf(r.day.type) < 0 && codeRoulement(iso) === "JN" && jStatut(iso) === "v" && !rattDe(iso);
+    const ok = await writeJour(f, iso, r.vide ? null : r.day, jOb ? "J obligatoire posé : à rattraper sur le J vert d'une autre ligne (voir Planning)" : "Journée du " + cap(DAYF.format(dateOf(iso))) + " enregistrée");
     paBusy(form, false);
     if (ok) { P.open.delete("d:" + iso); if (P.paoOpen === iso) P.paoOpen = null; paClean(); }
   }
@@ -3634,6 +3718,7 @@ html { touch-action: manipulation; }
     if (pao.length) q[PAO] = sumPao(pao); else if (N((prev.q || {})[PAO])) q[PAO] = N(prev.q[PAO]);
     const day = { q, note }; if (type) day.type = type; if (quart) day.quart = quart; if (poste) day.poste = poste; if (pao.length) day.pao = pao;
     if (prevH.hsv && prevH.hsv.length) day.hsv = prevH.hsv.slice();
+    if (prevH.ratt && type === "TACHE") day.ratt = prevH.ratt;
     return { day, vide: !Object.keys(q).length && !note && !type && !poste && !quart && !day.hsv };
   }
   function paoBoxReset(box) {
@@ -3701,12 +3786,12 @@ html { touch-action: manipulation; }
     const code = codeRoulement(iso), f = feuilleDu(iso), j = f && (f.jours || {})[iso];
     const q = (j && j.q) || {}, hs = hsDe(q), repos = estRepos(code);
     if (j && j.type && TRAVAIL.indexOf(j.type) < 0) return null;
-    if (j && TRAVAIL.indexOf(j.type) >= 0) { const w = intervalle(iso, "JN", j.type === "TACHE" ? Math.max(0, hs - REPOS_H) : 0); if (w) w.lib = TYPES_COURT[j.type]; return w; }
+    if (j && TRAVAIL.indexOf(j.type) >= 0) { const w = intervalle(iso, "JN", j.type === "TACHE" ? Math.max(0, hs - REPOS_H) : 0); if (w) w.lib = j.ratt ? "Rattrapage de J" : TYPES_COURT[j.type]; return w; }
     const c = j && j.quart ? j.quart : repos ? null : code;
     if (!c || !horaire(c)) return null;
     return intervalle(iso, c, repos ? Math.max(0, hs - REPOS_H) : hs);
   }
-  const libW = w => (w.lib ? (w.lib === "Formation" ? "ta formation" : "ton " + w.lib.toLowerCase()) : "ton quart " + w.code) + " du " + DAYF.format(dateOf(w.date));
+  const libW = w => (w.lib ? (w.lib === "Formation" ? "ta formation" : "ton " + w.lib.charAt(0).toLowerCase() + w.lib.slice(1)) : "ton quart " + w.code) + " du " + DAYF.format(dateOf(w.date));
   function plusLongRepos(list, a, b) {
     let cur = a, de = a, fin = a;
     for (const w of list.filter(x => x.e > a && x.s < b).sort((x, y) => x.s - y.s)) {
@@ -3894,6 +3979,7 @@ html { touch-action: manipulation; }
     }
     return `<div class="rp-grid"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${cells.join("")}</div>`;
   }
+  function lignePour(iso, c) { const L = maLigne(), n = L ? ligneQui(iso, c) : null; return !n ? "" : n === L ? " · ta ligne" : (c === "JN" ? " · J ligne " : " · ligne ") + ROMAIN[n]; }
   function pRempl() {
     if (S.failed) return paUnavailable();
     if (!paReady()) return paLoading();
@@ -3912,7 +3998,7 @@ html { touch-action: manipulation; }
     let h = `<section class="pa-card" id="rp-card"><span class="eyebrow">Remplacement ou changement de quart ?</span><div class="pa-form" data-rp="1">
       <label for="rp-date">Date<input type="date" id="rp-date" name="rp_date" value="${rp.date}"></label>
       <div class="pa-plabel" id="rp-ql">Quart proposé</div>
-      <div class="pa-postes" role="radiogroup" aria-labelledby="rp-ql">${["1", "2", "3", "JN"].map(c => `<label class="pa-pchip" for="rp-q-${c}"><input type="radio" id="rp-q-${c}" name="rp_q" value="${c}" ${rp.q === c ? "checked" : ""}><span>${esc(qLib(c))}</span></label>`).join("")}</div>
+      <div class="pa-postes" role="radiogroup" aria-labelledby="rp-ql">${["1", "2", "3", "JN"].map(c => `<label class="pa-pchip" for="rp-q-${c}"><input type="radio" id="rp-q-${c}" name="rp_q" value="${c}" ${rp.q === c ? "checked" : ""}><span>${esc(qLib(c) + lignePour(rp.date, c))}</span></label>`).join("")}</div>
       ${own ? `<p class="pa-cap">Ce jour-là, tu fais déjà ${esc(libW(own))} (${esc(own.lib ? qLib("JN") : qLib(own.code))}).</p><label class="pa-check" for="rp-place"><input type="checkbox" id="rp-place" name="rp_place" ${rp.place ? "checked" : ""}><span>Changement de quart : à la place de mon quart prévu</span></label>`
         : `<p class="pa-cap">${j && j.type ? "Ce jour-là : " + esc(TYPES[j.type] || j.type) : "Ce jour-là, tu es en repos" + (code ? " (" + esc(code) + ")" : "")}.</p>`}
     </div>`;
@@ -3936,7 +4022,187 @@ html { touch-action: manipulation; }
   }
 
   /* Rendu de l'onglet Paie */
-  const PA_PANELS = { saisie: pSaisie, rempl: pRempl, prevision: pPrevision, paies: pPaies, feuilles: pFeuilles, modele: pModele };
+  /* ---------- 1.13 : les 5 lignes de quart du tableau de quarts ----------
+     Même cycle de 35 jours pour les 5 lignes, décalé d'une semaine d'une ligne à l'autre.
+     Le lundi 19 janvier 2026 est la colonne 1 du tableau : la ligne I y commence sa semaine « 1 1 2 2 2 X R ». */
+  const LIGNE_REF = "2026-01-19", ROMAIN = ["", "I", "II", "III", "IV", "V"];
+  const ligneDebut = n => isoAdd(LIGNE_REF, 7 * (n - 1));
+  const codeLigne = (n, iso) => codeAu(ligneDebut(n), iso);
+  function ligneDe(debut) { if (!debut) return null; const n = daysBetween(LIGNE_REF, debut); if (n % 7) return null; return ((((n / 7) % 5) + 5) % 5) + 1; }
+  function maLigne() { const r = P.roulement; if (!r || !r.debut || !Array.isArray(r.jours) || r.jours.join() !== ROULEMENT_TYPE.jours.join()) return null; return ligneDe(r.debut); }
+  function ligneQui(iso, c) { for (let n = 1; n <= 5; n++) if (codeLigne(n, iso) === c) return n; return null; }
+  /* Couleur des J (un par jeudi, dans l'ordre des jeudis de l'année) : v = obligatoire (vert), j = non obligatoire (jaune), o = férié, non travaillé (orange).
+     Une année absente : on ne sait pas, on affiche juste le J. */
+  const J_TABLEAUX = { 2026: ["ovvvv", "vjjj", "jvvv", "vvjjj", "jojv", "vvvv", "jjjjj", "jjjj", "vvvv", "vjjjj", "jvvv", "vvjjj"].join("") };
+  function jStatut(iso) {
+    if (dateOf(iso).getDay() !== 4) return null;
+    const y = Number(iso.slice(0, 4)), s = J_TABLEAUX[y]; if (!s) return "?";
+    const d0 = new Date(y, 0, 1), premier = isoOf(new Date(y, 0, 1 + ((4 - d0.getDay() + 7) % 7)));
+    return s.charAt(Math.round(daysBetween(premier, iso) / 7)) || "?";
+  }
+  const J_COURT = { v: "obligatoire", j: "non obligatoire", o: "férié, non travaillé", "?": "couleur inconnue" };
+  /* Vacances scolaires zone B (Normandie) : 2025-2026 d'après le tableau, ensuite les calendriers officiels 2026-2027 et 2027-2028 */
+  const VACANCES = [["2025-12-20", "2026-01-04", "Noël"], ["2026-02-14", "2026-03-01", "Hiver"], ["2026-04-11", "2026-04-26", "Printemps"], ["2026-05-14", "2026-05-17", "Pont de l'Ascension"], ["2026-07-04", "2026-08-31", "Été"],
+    ["2026-10-17", "2026-11-01", "Toussaint"], ["2026-12-19", "2027-01-03", "Noël"], ["2027-02-20", "2027-03-07", "Hiver"], ["2027-04-17", "2027-05-02", "Printemps"], ["2027-05-06", "2027-05-09", "Pont de l'Ascension"], ["2027-07-03", "2027-09-01", "Été"],
+    ["2027-10-23", "2027-11-07", "Toussaint"], ["2027-12-18", "2028-01-02", "Noël"], ["2028-02-05", "2028-02-20", "Hiver"], ["2028-04-08", "2028-04-23", "Printemps"], ["2028-05-25", "2028-05-28", "Pont de l'Ascension"], ["2028-07-05", "2028-08-31", "Été"]];
+  const vacDe = iso => { for (const v of VACANCES) if (v[0] <= iso && iso <= v[1]) return v[2]; return null; };
+  const CODE_AFF = { "1": "1", "2": "2", "3": "3", JN: "J", JNT: "X", R: "R" }, CODE_CLS = { "1": "c1", "2": "c2", "3": "c3", JN: "cj", JNT: "cx", R: "cr" };
+  const codeLib = c => c === "JN" ? qLib("JN") + " (J)" : c === "JNT" ? "Jour non travaillé (X)" : c === "R" ? "Repos hebdo (R)" : c ? qLib(c) : "—";
+  const DAYL = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const MOISL = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
+  const jourDe = iso => { const f = feuilleDu(iso); return f ? (f.jours || {})[iso] || null : null; };
+  const jPose = iso => { const j = jourDe(iso); return j && j.type && TRAVAIL.indexOf(j.type) < 0 ? j.type : null; };
+  function rattDe(isoJ) { for (const f of P.feuilles) { const js = f.jours || {}; for (const d in js) if (js[d] && js[d].ratt === isoJ) return { f, d, n: ligneQui(d, "JN") }; } return null; }
+  /* J verts posés, pas encore rattrapés */
+  function jARattraper() {
+    const out = [];
+    for (const f of P.feuilles) for (const d in (f.jours || {})) { if (codeRoulement(d) === "JN" && jStatut(d) === "v" && jPose(d) && !rattDe(d)) out.push(d); }
+    return out.sort();
+  }
+  /* Où rattraper un J obligatoire : le J vert d'une autre ligne, un jeudi où tu es en repos, avec les règles de repos (11 h, 35 h) et au besoin des RCL */
+  function rattSolutions(isoJ) {
+    const t = todayISO(), L = maLigne(); if (!L) return [];
+    const fin = isoAdd(isoJ > t ? isoJ : t, 182), out = [], prev = TD_CACHE;
+    let d = isoAdd(t, 1); while (dateOf(d).getDay() !== 4) d = isoAdd(d, 1);
+    TD_CACHE = new Map();
+    try {
+      for (; d <= fin; d = isoAdd(d, 7)) {
+        if (d === isoJ) continue;
+        const n = ligneQui(d, "JN"), st = jStatut(d);
+        if (!n || n === L || (st !== "v" && st !== "?") || (st === "?" && estFerie(d))) continue;
+        if (!estRepos(codeRoulement(d))) continue;
+        const j = jourDe(d); if (j && (j.type || j.quart)) continue;
+        const res = verifRempl(d, "JN", false); if (!res) continue;
+        let rcl = [];
+        if (!res.ok) { const sols = avecRCL(d, "JN", false, true); if (!sols.length) continue; rcl = sols[0]; }
+        out.push({ d, n, st, rcl, gain: gainRempl(d, "JN", false), perte: rcl.length ? coutDe(rcl) : 0 });
+      }
+    } finally { TD_CACHE = prev; }
+    return out;
+  }
+  const rclTxtP = js => js.map(d => "le " + DAYF.format(dateOf(d)) + " (" + (QNOM[codeRoulement(d)] || codeRoulement(d)) + ")").join(" et ");
+  function rattHTML(isoJ) {
+    const deja = rattDe(isoJ), ro = !canW();
+    if (deja) return `<div class="pl-ok">✓ Rattrapé le ${esc(DAYF.format(dateOf(deja.d)))}${deja.n ? " (J de la ligne " + ROMAIN[deja.n] + ")" : ""}, payé comme un remplacement.${jPose(isoJ) ? "" : " Pense à poser ton absence (CP, RTT, RHS…) sur ce J."}${ro ? "" : ` <button type="button" class="link-btn" data-pa="plan-ratt-annuler" data-j="${isoJ}">Annuler ce rattrapage</button>`}</div>`;
+    const sols = rattSolutions(isoJ);
+    if (!sols.length) return '<p class="pa-hint">Aucun J vert d\'une autre ligne ne tombe sur un de tes jours de repos dans les 6 prochains mois, même avec des RCL.</p>';
+    const item = s => `<li class="pl-sol"><div class="pl-sol-h"><b>${esc(cap(DAYF.format(dateOf(s.d))))}</b> · J de la ligne ${ROMAIN[s.n]}${s.d < isoJ ? " · avant ton J" : ""}</div>` +
+      (s.st === "?" ? `<p class="pl-av">À vérifier : seulement s'il est vert sur ton tableau ${s.d.slice(0, 4)}.</p>` : "") +
+      `<div class="pl-sol-v ${s.rcl.length > 1 ? "warn" : s.rcl.length ? "rcl" : "ok"}">${s.rcl.length > 1 ? "⚠ Avec 2 RCL, " + esc(rclTxtP(s.rcl)) + " : compliqué" : s.rcl.length ? "Avec un RCL " + esc(rclTxtP(s.rcl)) : "✓ Sans RCL"}${s.gain && s.gain.brut ? " · ≈ +" + esc(fe(r2(s.gain.brut - s.perte))) + " brut" : ""}</div>` +
+      `<div class="pl-sol-a"><button type="button" class="mini ghost" data-pa="plan-detail" data-date="${s.d}">Voir le détail</button>${ro ? "" : `<button type="button" class="mini" data-pa="plan-ratt" data-j="${isoJ}" data-date="${s.d}" data-n="${s.n}">Je rattrape ce jour-là</button>`}</div></li>`;
+    const a = sols.slice(0, 4), b = sols.slice(4);
+    return `<p class="pl-k">Où le rattraper</p><ul class="pl-sols">${a.map(item).join("")}</ul>` + (b.length ? `<details class="pa-more"><summary>${b.length} autre${b.length > 1 ? "s" : ""} possibilité${b.length > 1 ? "s" : ""}</summary><ul class="pl-sols">${b.map(item).join("")}</ul></details>` : "") +
+      '<p class="pa-hint">Un rattrapage sur un jour de repos est payé comme un remplacement : 8 h sup., rappel, et incommodes sur un jour R. Les RCL proposés se posent sur un de tes quarts de la semaine, s\'il y a de la place dans ta ligne.</p>';
+  }
+  function jBlocHTML(iso) {
+    const st = jStatut(iso), pose = jPose(iso), t = todayISO(), ro = !canW(), poseTxt = pose ? TYPES_COURT[pose] || pose : "";
+    let h = `<div class="pl-jbloc jst-${st === "?" ? "u" : st}">`;
+    if (st === "v") {
+      h += `<p><b>Ton J est obligatoire (vert).</b> ${pose ? "Tu l'as posé (" + esc(poseTxt) + ") : il faut le rattraper sur le J vert d'une autre ligne, avant ou après." : "Si tu le poses (CP, RTT, RHS…), il faudra le rattraper sur le J vert d'une autre ligne, avant ou après."}</p>`;
+      if (pose || iso >= t || rattDe(iso)) h += rattHTML(iso);
+    } else if (st === "j") h += `<p><b>Ton J n'est pas obligatoire (jaune).</b> Si tu ne viens pas, pose une absence (CP, RTT, RHS…), sans rattrapage. Si tu viens, c'est payé normalement.</p>` + (pose ? `<p class="pl-ok">✓ Posé : ${esc(poseTxt)}.</p>` : "");
+    else if (st === "o") h += `<p><b>Jour férié : ce J n'est pas travaillé.</b> Sur ta feuille : Férié non travaillé (AAP JF).</p>` + (pose === "AAPJF" ? '<p class="pl-ok">✓ C\'est noté sur ta feuille.</p>' : ro ? "" : `<button type="button" class="mini" data-pa="plan-aapjf" data-date="${iso}">Mettre AAP JF sur ma feuille</button>`);
+    else {
+      h += `<p><b>Le tableau ${iso.slice(0, 4)} n'est pas encore dans l'appli.</b> Regarde sur ton tableau si ce J est vert (obligatoire), jaune (non obligatoire) ou orange (férié).${estFerie(iso) ? " C'est un jour férié : il est sûrement orange, donc non travaillé (AAP JF)." : ""}</p>`;
+      if (pose || rattDe(iso)) h += (pose ? `<p>Tu l'as posé (${esc(poseTxt)}). S'il est vert, il faut le rattraper sur le J vert d'une autre ligne.</p>` : "") + rattHTML(iso);
+    }
+    return h + "</div>";
+  }
+  function pPlanning() {
+    if (S.failed) return paUnavailable();
+    if (!paReady()) return paLoading();
+    if (!P.roulement) return '<div class="pa-empty"><h3>Roulement manquant</h3><p>Choisis ta ligne de quart dans Réglages pour voir ton planning.</p></div>';
+    const t = todayISO(), L = maLigne();
+    if (!P.plan) P.plan = { sel: t, mois: t.slice(0, 7) };
+    const sel = P.plan.sel, ym = P.plan.mois, y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1;
+    const nbj = new Date(y, m + 1, 0).getDate(), dec = (new Date(y, m, 1).getDay() + 6) % 7, cells = [];
+    const prevTD = TD_CACHE; TD_CACHE = new Map();
+    for (let k = 0; k < dec; k++) cells.push('<span class="pl-vide"></span>');
+    for (let k = 1; k <= nbj; k++) {
+      const iso = isoOf(new Date(y, m, k)), c = codeRoulement(iso) || "", st = c === "JN" ? jStatut(iso) : null, j = jourDe(iso), vac = vacDe(iso), fer = estFerie(iso);
+      const cls = ["pl-j"]; if (vac) cls.push("vac"); if (fer) cls.push("fer"); if (st) cls.push("jst-" + (st === "?" ? "u" : st)); if (iso === t) cls.push("auj"); if (iso === sel) cls.push("sel");
+      let tag = "";
+      if (j && j.ratt) tag = "Ratt.";
+      else if (j && j.type) tag = { TACHE: "Tâche", FORM: "Form.", AAPJF: "JF", ABS: "Abs." }[j.type] || j.type;
+      else if (j && j.quart) tag = "→" + j.quart;
+      const aRat = c === "JN" && st === "v" && jPose(iso) && !rattDe(iso); if (aRat) cls.push("arat");
+      const lbl = cap(DAYF.format(dateOf(iso))) + " : " + codeLib(c) + (st ? ", J " + J_COURT[st] : "") + (aRat ? ", à rattraper" : "") + (fer ? ", férié" : "") + (vac ? ", vacances scolaires" : "") + (tag ? ", " + tag : "");
+      cells.push(`<button type="button" class="${cls.join(" ")}" data-pa="plan-jour" data-date="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(lbl)}"><b>${k}</b><span class="pl-c ${CODE_CLS[c] || ""}">${esc(CODE_AFF[c] || "·")}</span>${tag ? `<small>${esc(tag)}</small>` : ""}</button>`);
+    }
+    TD_CACHE = prevTD;
+    let h = `<section class="pa-card pl-card"><div class="pl-head"><button type="button" class="mini ghost" data-pa="plan-mois" data-delta="-1" aria-label="Mois précédent">‹</button><h3>${esc(cap(MOISL.format(new Date(y, m, 1))))}</h3><button type="button" class="mini ghost" data-pa="plan-mois" data-delta="1" aria-label="Mois suivant">›</button></div>` +
+      `<p class="pl-ligne">${L ? "Ligne " + ROMAIN[L] : "Ton roulement"}${ym !== t.slice(0, 7) || sel !== t ? ` · <button type="button" class="link-btn" data-pa="plan-auj">Aujourd'hui</button>` : ""}</p>` +
+      `<div class="pl-cal" role="group" aria-label="Ton planning du mois"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${cells.join("")}</div>` +
+      '<p class="pl-leg"><span><i class="pl-c c1">1</i>matin</span><span><i class="pl-c c2">2</i>après-midi</span><span><i class="pl-c c3">3</i>nuit</span><span><i class="pl-c cj">J</i>journée</span><span><i class="pl-c cx">X</i>non travaillé</span><span><i class="pl-c cr">R</i>repos hebdo</span></p>' +
+      '<p class="pl-leg"><span><i class="pl-sw jst-v"></i>J obligatoire</span><span><i class="pl-sw jst-j"></i>J non obligatoire</span><span><i class="pl-sw jst-o"></i>J férié</span><span><i class="pl-sw vac"></i>vacances scolaires</span><span><b class="pl-fer">12</b> férié</span></p></section>';
+    /* Le jour choisi */
+    const c = codeRoulement(sel) || "", vac = vacDe(sel), fer = estFerie(sel), j = jourDe(sel), jeudi = dateOf(sel).getDay() === 4;
+    h += `<section class="pa-card pl-det" id="pl-det"><div class="pl-nav"><button type="button" class="mini ghost" data-pa="plan-pas" data-delta="-1" aria-label="Jour précédent">‹</button><h3>${esc(cap(DAYL.format(dateOf(sel))))}</h3><button type="button" class="mini ghost" data-pa="plan-pas" data-delta="1" aria-label="Jour suivant">›</button></div>`;
+    if (fer || vac) h += `<p class="pl-chips">${fer ? '<span class="pl-chip fer">Jour férié</span>' : ""}${vac ? `<span class="pl-chip vac">Vacances scolaires · ${esc(vac)}</span>` : ""}</p>`;
+    h += `<p class="pl-moi"><span>${L ? "Toi, ligne " + ROMAIN[L] : "Toi"}</span><b>${esc(codeLib(c))}</b></p>`;
+    if (j) {
+      const quoi = j.ratt ? "Rattrapage du J du " + DAYF.format(dateOf(j.ratt)) + ", payé comme un remplacement" : j.type ? TYPES[j.type] || j.type : j.quart ? (estRepos(c) ? "Venu en " : "Changé en ") + qLib(j.quart) : "Journée remplie";
+      h += `<p class="pl-feuille">Sur ta feuille : ${esc(quoi)}. <button type="button" class="link-btn" data-pa="plan-saisie" data-date="${sel}">Ouvrir le jour</button></p>`;
+    }
+    if (c === "JN") h += jBlocHTML(sel);
+    else if (jeudi && L) {
+      const n = ligneQui(sel, "JN"), st = jStatut(sel);
+      if (n) h += `<p class="pl-autre">C'est le J de la ligne ${ROMAIN[n]}${st && st !== "?" ? " (" + J_COURT[st] + ")" : ""}.${estRepos(c) && st === "v" && !(j && (j.type || j.quart)) ? " Tu es en repos : il peut servir à rattraper un de tes J verts posés." : ""}</p>`;
+    }
+    /* La semaine des 5 lignes, comme sur le tableau */
+    if (L) {
+      const l0 = lundiDe(sel), jours = [0, 1, 2, 3, 4, 5, 6].map(k => isoAdd(l0, k)), JL = ["L", "M", "M", "J", "V", "S", "D"];
+      h += `<p class="pl-k">La semaine des 5 lignes</p><div class="pa-tw"><table class="pl-sem"><thead><tr><th scope="col"><span class="sr">Ligne</span></th>${jours.map((d, k) => `<th scope="col" class="${d === sel ? "sel" : ""}${estFerie(d) ? " fer" : ""}">${JL[k]}<br>${dateOf(d).getDate()}</th>`).join("")}</tr></thead><tbody>` +
+        [1, 2, 3, 4, 5].map(n => `<tr class="${n === L ? "moi" : ""}"><th scope="row">${ROMAIN[n]}${n === L ? '<span class="sr"> (toi)</span>' : ""}</th>${jours.map(d => { const cc = codeLigne(n, d), st = cc === "JN" ? jStatut(d) : null; return `<td class="${d === sel ? "sel" : ""}${st ? " jst-" + (st === "?" ? "u" : st) : ""}"><span class="pl-c ${CODE_CLS[cc] || ""}">${esc(CODE_AFF[cc] || "")}</span></td>`; }).join("")}</tr>`).join("") +
+        "</tbody></table></div>";
+      if (["1", "2", "3"].indexOf(c) >= 0 || estRepos(c)) h += `<p class="pa-hint">Ce jour-là : ${["1", "2", "3"].map(q => QNOM[q].toLowerCase() + " ligne " + ROMAIN[ligneQui(sel, q)]).join(", ")}.</p>`;
+    } else h += '<p class="pa-hint">Ton roulement ne correspond pas au tableau des 5 lignes : choisis ta ligne dans Réglages pour voir les autres lignes.</p>';
+    return h + "</section>";
+  }
+  /* Une feuille pour ce jour-là : celle du cycle, ou les cycles suivants créés à la suite du dernier */
+  async function feuillePour(iso) {
+    const f0 = feuilleDu(iso); if (f0) return f0;
+    const cs = cycles(), last = cs[cs.length - 1];
+    if (!last || last.fin >= iso) { toast("Crée d'abord la feuille d'heures du cycle qui contient le " + DAYF.format(dateOf(iso)) + " (onglet Feuilles)."); return null; }
+    let nd = isoAdd(last.fin, 1), made = null;
+    for (let k = 0; nd <= iso && k < 12; k++) {
+      const nf = isoAdd(nd, 34), nid = "c-" + nd;
+      const body = { libelle: "Cycle " + fmtShort.format(dateOf(nd)) + " → " + fmtShort.format(dateOf(nf)), debut: nd, fin: nf, quantites: {}, jours: {}, paiePrevue: null, bulletin: null, note: "", cree: new Date().toISOString(), ajoutePar: "page" };
+      const ok = await run(() => S.db.doc("feuilles/" + nid).set(body)); if (!ok) return null;
+      made = Object.assign({ id: nid }, body); nd = isoAdd(nf, 1);
+    }
+    return made && made.debut <= iso && iso <= made.fin ? made : null;
+  }
+  async function rattEnregistrer(isoJ, d, n) {
+    const f = await feuillePour(d); if (!f) return false;
+    const j0 = (f.jours || {})[d] || null; if (j0 && (j0.type || j0.quart)) { toast("Il y a déjà autre chose de noté le " + DAYF.format(dateOf(d)) + "."); return false; }
+    const hv = hsvDe(j0), q = Object.assign({}, (j0 && j0.q) || {});
+    if (rubOf("HS_NE")) q.HS_NE = r2(REPOS_H + hv);
+    Object.assign(q, autoQ(d, (j0 && j0.poste) || "", q, "TACHE", "", hv));
+    const day = { q, note: "Rattrapage du J du " + DAYF.format(dateOf(isoJ)) + (n ? ", sur le J de la ligne " + ROMAIN[n] : ""), type: "TACHE", ratt: isoJ };
+    ["hsv", "pao", "poste"].forEach(k => { if (j0 && j0[k]) day[k] = j0[k]; });
+    return writeJour(f, d, day, "Rattrapage noté le " + DAYF.format(dateOf(d)) + " : payé comme un remplacement");
+  }
+  /* Accueil : la tuile Planning */
+  function planningTuile() {
+    const t = todayISO(), L = maLigne(), c = codeRoulement(t); if (!c) return null;
+    const court = { "1": "Matin", "2": "Après-midi", "3": "Nuit", JN: "Journée (J)", JNT: "Repos (X)", R: "Repos (R)" };
+    const ar = jARattraper();
+    let pj = null; for (let d = isoAdd(t, 1), k = 0; k < 40; d = isoAdd(d, 1), k++) if (codeRoulement(d) === "JN") { pj = d; break; }
+    const st = pj ? jStatut(pj) : null;
+    return { k: "Planning", go: "paie", pa: "planning", v: court[c] || c, alert: !!ar.length,
+      s: ar.length ? "⚠ J du " + fmtShort.format(dateOf(ar[0])) + " à rattraper" : (L ? "ligne " + ROMAIN[L] + " · " : "") + (pj ? "J le " + fmtShort.format(dateOf(pj)) + (st && st !== "?" ? " " + (st === "v" ? "obligatoire" : st === "j" ? "non oblig." : "férié") : "") : "") };
+  }
+  /* Saisie : le mot sur les jours de J */
+  function jHint(iso) {
+    const st = jStatut(iso); if (!st) return "";
+    const pose = jPose(iso), r = rattDe(iso);
+    if (st === "v") return pose ? (r ? "J obligatoire posé, rattrapé le " + DAYF.format(dateOf(r.d)) + "." : "J obligatoire posé : à rattraper sur le J vert d'une autre ligne.") : "J obligatoire (vert). Si tu le poses, il faudra le rattraper sur le J vert d'une autre ligne.";
+    if (st === "j") return "J non obligatoire (jaune) : si tu ne viens pas, choisis une absence dans « Journée ». Si tu viens, c'est payé normalement.";
+    if (st === "o") return "Jour férié, ce J n'est pas travaillé : choisis « Férié non travaillé (AAP JF) » dans « Journée ».";
+    return "Tableau " + iso.slice(0, 4) + " pas encore dans l'appli : regarde la couleur de ce J sur ton tableau." + (pose ? " S'il est vert, il faut le rattraper." : "");
+  }
+  const PA_PANELS = { saisie: pSaisie, planning: pPlanning, rempl: pRempl, prevision: pPrevision, paies: pPaies, feuilles: pFeuilles, modele: pModele };
   function paRender() {
     P.pending = false;
     const sync = qs("#pa-sync");
@@ -3951,6 +4217,10 @@ html { touch-action: manipulation; }
     renderTiles();
     renderConseil();
     renderAnalyse();
+  }
+  function planRender(voir) {
+    const pn = qs("#pa-planning"); if (pn) pn.innerHTML = pPlanning();
+    if (voir) { const d = qs("#pl-det"); if (d) { const r = d.getBoundingClientRect(); if (r.top > innerHeight * 0.7) window.scrollBy({ top: r.top - innerHeight * 0.4, behavior: "smooth" }); } }
   }
   function paShow() {
     qsa("[data-pa-panel]").forEach(el => { el.hidden = el.dataset.paPanel !== P.tab; });
@@ -4344,6 +4614,16 @@ html { touch-action: manipulation; }
         const card = qs("#rp-card"); if (card) card.scrollIntoView({ block: "start" });
         break;
       }
+      case "plan-jour": { P.plan = P.plan || {}; P.plan.sel = el.dataset.date; planRender(true); break; }
+      case "plan-pas": { const d = isoAdd(P.plan.sel, Number(el.dataset.delta)); P.plan.sel = d; P.plan.mois = d.slice(0, 7); planRender(false); break; }
+      case "plan-mois": { const p0 = P.plan.mois.split("-").map(Number); P.plan.mois = isoOf(new Date(p0[0], p0[1] - 1 + Number(el.dataset.delta), 1)).slice(0, 7); planRender(false); break; }
+      case "plan-auj": { const t0 = todayISO(); P.plan = { sel: t0, mois: t0.slice(0, 7) }; planRender(false); break; }
+      case "plan-voir": { const iso = el.dataset.date; P.plan = { sel: iso, mois: iso.slice(0, 7) }; paGo("planning"); planRender(false); const pc = qs("#pa-planning"); if (pc) pc.scrollIntoView({ block: "start" }); break; }
+      case "plan-detail": { P.rp = { date: el.dataset.date, q: "JN", place: false, rcl: [] }; paGo("rempl"); const pn = qs("#pa-rempl"); if (pn) pn.innerHTML = pRempl(); const card = qs("#rp-card"); if (card) card.scrollIntoView({ block: "start" }); break; }
+      case "plan-saisie": { const iso = el.dataset.date, f = feuilleDu(iso); if (!f) break; P.saisieId = f.id; P.open.add("d:" + iso); P.open.add("fut:" + f.id); paGo("saisie"); paRender(); requestAnimationFrame(() => scrollToKey("d:" + iso)); break; }
+      case "plan-ratt": { el.disabled = true; const ok = await rattEnregistrer(el.dataset.j, el.dataset.date, Number(el.dataset.n)); if (!ok) el.disabled = false; break; }
+      case "plan-ratt-annuler": { const r = rattDe(el.dataset.j); if (r) { el.disabled = true; await writeJour(r.f, r.d, null, "Rattrapage du " + DAYF.format(dateOf(r.d)) + " annulé"); } break; }
+      case "plan-aapjf": { const iso = el.dataset.date; el.disabled = true; const f = await feuillePour(iso); if (!f) { el.disabled = false; break; } const j0 = (f.jours || {})[iso] || {}; await writeJour(f, iso, { q: {}, note: j0.note || "", type: "AAPJF" }, "Férié non travaillé (AAP JF) noté le " + DAYF.format(dateOf(iso))); break; }
       case "rp-pick": {
         if (!P.rp) break;
         const chg = el.dataset.chg || "";
@@ -4753,7 +5033,7 @@ html { touch-action: manipulation; }
   })();
 
   /* ================= Version hors ligne : réglages, bienvenue, sauvegarde, premier mois, lignes du budget ================= */
-  var APP_VERSION = "1.12";
+  var APP_VERSION = "1.13";
   var ROULEMENT_TYPE = {"jours": ["1", "1", "2", "2", "2", "JNT", "R", "R", "JNT", "1", "1", "3", "3", "3", "JNT", "R", "JNT", "JN", "1", "2", "2", "3", "3", "JNT", "R", "JNT", "1", "1", "2", "2", "3", "3", "JNT", "JNT", "R"], "libelles": {"1": "1 · 6h–14h", "2": "2 · 14h–22h", "3": "3 · 22h–6h", "JN": "JN", "JNT": "JNT", "R": "R"}};
   var MODELE_VIERGE = {"decalage": 1, "rubriques": [{"code": "HS_NE", "libelle": "Heures sup. 25 % non exonérées", "unite": "h", "taux": 0}, {"code": "HS_EXO", "exo": true, "libelle": "Heures sup. 25 % exonérées", "unite": "h", "taux": 0}, {"code": "PAO", "libelle": "Heures de PAO", "unite": "h", "taux": 0}, {"code": "INCOMMODES", "libelle": "Heures incommodes 66 %", "unite": "h", "taux": 0}, {"code": "RAPPEL", "libelle": "Heures de rappel", "unite": "h", "taux": 0}, {"code": "APPEL", "libelle": "Heures d'appel", "unite": "h", "taux": 0}, {"code": "FERIES", "libelle": "Jours fériés payés 100 %", "unite": "h", "taux": 0}, {"code": "FERIES_233", "libelle": "Jours fériés payés 233 % (Noël, jour de l'an)", "unite": "h", "taux": 0}, {"code": "PENIBLES", "libelle": "Travaux pénibles 20 %", "unite": "h", "taux": 0}, {"code": "HABILLAGE", "libelle": "Habillage / déshabillage", "unite": "u", "taux": 0}, {"code": "REMPLACEMENT", "controle": false, "libelle": "Jours de remplacement", "unite": "jour", "taux": 0}, {"code": "QUART_HS", "derive": ["HS_NE", "HS_EXO"], "libelle": "Prime de quart sur heures sup.", "unite": "h", "taux": 0}, {"code": "RET_QUART", "derive": ["INCOMMODES"], "libelle": "Retenue quart", "unite": "h", "taux": 0}, {"code": "TF", "libelle": "Tickets flexibilité (8 h par TF)", "unite": "h", "taux": 0}], "fixes": [{"libelle": "Salaire de base", "montant": 0}, {"libelle": "Prime d'ancienneté", "montant": 0}, {"libelle": "Prime de transport P/I", "montant": 0}, {"libelle": "Prime de quart", "montant": 0}, {"libelle": "Prime mensuelle", "montant": 0}, {"imposable": false, "libelle": "Forfait prime de panier", "montant": 0}], "nonSoumis": [{"libelle": "Prime de transport NP/NI", "montant": 0}, {"libelle": "Prime panier non passible", "montant": 0}], "cotis": {"csgAjout": 0, "csgAssiette": 98.25, "csgDed": 6.8, "csgNonDed": 2.9, "deplafonnee": 0.4, "fixes": 0, "hsNetFiscal": 93.32, "pass": 4005, "plafonnee": 11.61, "reducHS": 10.66, "reintegration": 0, "t2": 8.45}, "tauxPAS": 0};
   var PROFIL = null;
@@ -4841,10 +5121,10 @@ html { touch-action: manipulation; }
           '<label class="f"><span>Découvert autorisé (€)</span><input name="cd' + i + '" inputmode="decimal" value="' + esc(c.dec ? num2.format(c.dec) : "") + '" placeholder="0"></label></div></div>';
       }).join("") +
       '<button type="button" class="btn ghost" data-reg-addcpt="1">+ Ajouter un compte</button>' +
-      '<div class="reg-k">Ton roulement</div>' +
-      '<p class="note">Même roulement de 35 jours pour tout le monde : seule ta ligne de quart change. Indique le premier jour d\'un de tes cycles, ou décale d\'une semaine jusqu\'à ce que les 7 prochains jours collent à ton planning.</p>' +
-      '<label class="f"><span>Premier jour d\'un cycle</span><input type="date" name="debut" value="' + esc(r.debut) + '"></label>' +
-      '<div class="gbtns"><button type="button" class="btn ghost" data-reg-shift="-7">‹ Ligne précédente</button><button type="button" class="btn ghost" data-reg-shift="7">Ligne suivante ›</button></div>' +
+      '<div class="reg-k">Ta ligne de quart</div>' +
+      '<p class="note">Les 5 lignes du tableau de quarts font le même cycle de 5 semaines, décalé d\'une semaine d\'une ligne à l\'autre. Choisis la tienne, puis vérifie tes 7 prochains jours.</p>' +
+      '<div class="reg-lignes" role="radiogroup" aria-label="Ta ligne de quart">' + [1, 2, 3, 4, 5].map(function (n) { return '<label class="pa-pchip"><input type="radio" name="ligne" value="' + n + '"' + (ligneDe(r.debut) === n ? " checked" : "") + '><span>Ligne ' + ROMAIN[n] + "</span></label>"; }).join("") + "</div>" +
+      '<details class="reg-av"' + (r.debut && !ligneDe(r.debut) ? " open" : "") + '><summary>Autre roulement : date de début d\'un cycle</summary><label class="f"><span>Premier jour d\'un cycle</span><input type="date" name="debut" value="' + esc(r.debut) + '"></label></details>' +
       (prev ? '<div class="reg-k small">Tes 7 prochains jours</div>' + prev : '<p class="note">Choisis une date pour voir tes prochains jours.</p>') +
       '<div class="reg-k">Heures sup. à la volée</div>' +
       '<label class="f"><span>Déplacement remboursé par défaut (€)</span><input name="frais" inputmode="decimal" value="' + esc(r.fraisDepl ? num2.format(r.fraisDepl) : "") + '" placeholder="0"></label>' +
@@ -4860,6 +5140,12 @@ html { touch-action: manipulation; }
     if (b.dataset.regShift) S.reg.debut = isoAdd(S.reg.debut || todayISO(), Number(b.dataset.regShift));
     S.regForce = true; renderReglages();
   });
+  document.addEventListener("change", function (e) {
+    if (!e.target || e.target.name !== "ligne" || !e.target.closest("#reg-form")) return;
+    regLire();
+    var n = Number(e.target.value), base = ligneDebut(n), k = Math.floor(daysBetween(base, todayISO()) / 35);
+    S.reg.debut = isoAdd(base, 35 * k); S.regForce = true; renderReglages();
+  });
   document.addEventListener("input", function (e) {
     if (e.target && e.target.name === "debut" && e.target.closest("#reg-form")) { regLire(); S.regForce = true; var pos = e.target.value; renderReglages(); var i = document.querySelector('#reg-form [name="debut"]'); if (i) { i.value = pos; } }
   });
@@ -4867,7 +5153,7 @@ html { touch-action: manipulation; }
     if (!e.target || e.target.id !== "reg-form") return;
     e.preventDefault(); regLire();
     var r = S.reg, msg = $("reg-msg");
-    if (!r.debut) { msg.textContent = "Indique le premier jour d'un de tes cycles : c'est ce qui place tes quarts."; return; }
+    if (!r.debut) { msg.textContent = "Choisis ta ligne de quart : c'est elle qui place tes quarts."; return; }
     var used = {}, comptes = [];
     r.comptes.forEach(function (c) {
       var nom = String(c.nom || "").trim(); if (!nom || /…$/.test(nom)) return;
