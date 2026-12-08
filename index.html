@@ -1163,6 +1163,12 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
 .lrow.saute .lname { color: var(--ink-2); }
 .lrow.saute .amt s { color: var(--ink-2); }
 
+.cpt-card { display: grid; gap: 8px; }
+.cpt-g { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cpt-g div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.cpt-g dt { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.cpt-g dd { margin: 2px 0 0; font-size: 19px; font-weight: 800; }
+
 </style>
 
 <div class="wrap">
@@ -1354,7 +1360,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     <p class="note">Remet l'application à zéro sur ce téléphone. Fais une sauvegarde avant.</p>
     <button class="btn ghost" id="wipe-btn" type="button">Tout effacer</button>
     <div class="confirm" id="wipe-confirm" hidden>Effacer toutes les données de ce téléphone ?<button type="button" class="link-btn danger" id="wipe-yes">Tout effacer</button><button type="button" class="link-btn" id="wipe-no">Annuler</button></div>
-    <p class="note app-v">Paie &amp; Budget · version 1.15</p>
+    <p class="note app-v">Paie &amp; Budget · version 1.16</p>
   </section>
   </div>
 
@@ -2567,7 +2573,19 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   const pk = k => k === "ok" ? "good" : k;
 
   /* Modèle et calculs */
-  const rubs = () => P.modele && Array.isArray(P.modele.rubriques) ? P.modele.rubriques : [];
+  const rubsBase = () => P.modele && Array.isArray(P.modele.rubriques) ? P.modele.rubriques : [];
+  let rubsCache = null;
+  const rubs = () => {
+    const base = rubsBase(), cle = base.length + ":" + JSON.stringify((P.modele || {}).fixes || []).length + ":" + JSON.stringify((P.modele || {}).nonSoumis || []).length;
+    if (rubsCache && rubsCache.base === base && rubsCache.cle === cle) return rubsCache.list;
+    const ext = [];
+    if (base.length) {
+      const pu = typeof panierU === "function" ? panierU() : 0;
+      if (pu > 0 && !base.some(r => r.code === "RET_PANIER")) ext.push({ code: "RET_PANIER", libelle: "Retenue panier (RCL)", unite: "jour", taux: -pu, controle: false, virt: true });
+      if (!base.some(r => r.code === "IND_RAPPEL_CP")) ext.push({ code: "IND_RAPPEL_CP", libelle: "Indemnité de rappel pendant les congés", unite: "jour", taux: 72.1, controle: false, virt: true });
+    }
+    rubsCache = { base, cle, list: base.concat(ext) }; return rubsCache.list;
+  };
   const rubOf = c => rubs().find(r => r.code === c);
   const isDerived = r => !!(r && Array.isArray(r.derive) && r.derive.length);
   const calibre = () => !!(P.modele && P.modele.cotis && typeof P.modele.cotis === "object");
@@ -2580,13 +2598,14 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   const paReady = () => P.loaded.modele && P.loaded.feuilles && P.loaded.bulletins;
   function modelApplies(b) { const v = P.modele && P.modele.valableDepuis; return !v || (isYM(b.mois) && b.mois >= v); }
 
-  function sumQ(fs) { const q = {}; for (const f of fs) { const o = f.quantites || {}; for (const k in o) { const v = Number(o[k]); if (isFinite(v) && v) q[k] = (q[k] || 0) + v; } } return q; }
+  function sumQ(fs) { const q = {}; for (const f of fs) { const o = ajustQ(f, Object.assign({}, f.quantites || {})); for (const k in o) { const v = Number(o[k]); if (isFinite(v) && v) q[k] = (q[k] || 0) + v; } } return q; }
   function qtyOf(q, r) { const v = N(q[r.code]); if (v) return v; if (isDerived(r)) return r.derive.reduce((s, c) => s + N(q[c]), 0); return 0; }
   function withDerived(q) { const o = Object.assign({}, q); for (const r of rubs()) { if (!o[r.code] && isDerived(r)) { const v = qtyOf(q, r); if (v) o[r.code] = v; } } return o; }
-  function estimer(fs) {
+  function estimer(fs, ym) {
     if (!calibre()) return null;
     const m = P.modele, c = m.cotis, q = sumQ(fs), lignes = [];
     let B = 0, nonImp = 0, exo = 0;
+    if (ym && String(ym).slice(5) === "12" && N(m.pompiers) > 0) { B += N(m.pompiers); lignes.push({ libelle: "Prime pompiers", montant: N(m.pompiers) }); }
     for (const f of (Array.isArray(m.fixes) ? m.fixes : [])) { const mt = N(f.montant); if (!mt) continue; B += mt; if (f.imposable === false) nonImp += mt; lignes.push({ libelle: f.libelle, montant: mt }); }
     for (const r of rubs()) {
       const qty = qtyOf(q, r); if (!qty) continue;
@@ -2620,7 +2639,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const codes = Array.from(new Set(order.concat(Object.keys(qF), Object.keys(qB)))).filter(nz);
     const lignes = codes.map(c => { const r = rubOf(c), ctl = !(r && r.controle === false), vf = N(qF[c]), vb = hasQ && ctl ? N(qB[c]) : null; return { code: c, libelle: r ? r.libelle : c, unite: r ? r.unite : "u", feuilles: vf, bulletin: vb, ecart: vb == null ? null : vb - vf, controle: ctl }; }).filter(l => l.controle || l.feuilles);
     const ecartsQ = fs.length ? lignes.filter(l => l.ecart != null && Math.abs(l.ecart) > 0.009) : [];
-    const est = b.prevu && isNum(b.prevu.netPaye) ? Object.assign({ fige: true }, b.prevu) : (fs.length && modelApplies(b) ? estimer(fs) : null);
+    const est = b.prevu && isNum(b.prevu.netPaye) ? Object.assign({ fige: true }, b.prevu) : (fs.length && modelApplies(b) ? estimer(fs, b.mois) : null);
     const ecartNet = (est && isNum(b.netPaye)) ? Number(b.netPaye) - Number(est.netPaye) : null;
     const tol = Math.max(20, Math.abs(N(b.netPaye)) * 0.015);
     let statut;
@@ -2654,7 +2673,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const last = sortedBulletins()[0];
     if (last && isYM(last.mois) && ym <= last.mois) return null;
     const fs = P.feuilles.filter(f => !isPaid(f) && paiePrevue(f) === ym).sort(asc);
-    const est = estimer(fs);
+    const est = estimer(fs, ym);
     if (!est) return null;
     return { netPaye: r2(est.netPaye), statut: fs.some(f => f.prevision) ? "prevision" : "estimation",
              detail: fs.length ? fs.map(f => f.libelle || "Feuille").join(" + ") : "Paie de base seulement, aucune feuille d'heures prévue" };
@@ -2684,13 +2703,16 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     return `<div class="pa-tw"><table class="pa-tbl"><thead><tr><th>Rubrique</th><th class="r">Base</th><th class="r">Taux</th><th class="r">Montant</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function heroHTML(g) {
-    const est = estimer(g.fs);
+    const est = estimer(g.fs, g.ym);
     const late = g.ym && g.ym < nowYM();
     let h = `<div class="pa-row"><span class="eyebrow">Prochaine paie</span><span class="pill est">Estimation</span></div><h3>${esc(g.ym ? monthLabel(g.ym) : "Mois de paie à préciser")}</h3>`;
     if (est) {
       h += `<div class="pa-big"><span class="pa-approx">≈</span>${fe(est.netPaye)}</div><p class="pa-cap">Net payé estimé${g.ym ? " · pour le budget " + esc(deMois(addMonths(g.ym, 1))) : ""}.</p>`;
       h += `<dl class="pa-kv"><div><dt>Brut</dt><dd>${fe(est.brut)}</dd></div><div><dt>Net av. impôt</dt><dd>${fe(est.net)}</dd></div><div><dt>Prélèvement</dt><dd>${fe(est.pas)}</dd></div></dl>`;
       h += `<details class="pa-more" data-pk="hero-det"${P.open.has("hero-det") ? " open" : ""}><summary>Détail du calcul</summary>${paLedgerHTML(est)}</details>`;
+      const nMal = g.fs.reduce((t, f) => t + Object.keys(f.jours || {}).filter(d => (f.jours[d] || {}).type === "MAL").length, 0);
+      if (nMal) h += `<p class="pa-hint">${pl(nMal, "jour", "jours")} de maladie : la CPAM te verse des indemnités à partir du 4e jour, à part. Elles sont retirées d'un bulletin, avec un mois de décalage, et ton panier devient une indemnité cotisée : un peu moins de net sur la paie.</p>`;
+      if (g.ym && g.ym.slice(5) === "12" && !N(P.modele.pompiers)) h += '<p class="pa-hint">La prime pompiers est versée sur cette paie : montant inconnu, donc pas comptée. Mets-la dans Modèle quand tu la connais.</p>';
       if (est.inconnus.length) h += `<div class="pa-alert warn"><p>Ces quantités n'ont pas de taux dans le modèle et ne sont pas comptées : ${est.inconnus.map(esc).join(", ")}.</p></div>`;
     } else if (g.fs.length) {
       h += `<p class="pa-cap">Le calcul n'est pas encore réglé. Voici déjà ce que contiennent les feuilles :</p>${qtyChips(sumQ(g.fs))}`;
@@ -2702,7 +2724,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     return `<section class="pa-card est">${h}</section>`;
   }
   function upcomingItem(g) {
-    const est = estimer(g.fs), key = "m:" + (g.ym || "x"), base = !g.fs.length, prev = g.fs.some(f => f.prevision);
+    const est = estimer(g.fs, g.ym), key = "m:" + (g.ym || "x"), base = !g.fs.length, prev = g.fs.some(f => f.prevision);
     const enCours = g.fs.some(f => hasJours(f) && todayISO() <= f.fin);
     const pill = base ? '<span class="pill warn">Base seulement</span>' : `<span class="pill est">${enCours ? "Saisie en cours" : prev ? "Feuille prévue" : "Estimation"}</span>`;
     const meta = base ? "Aucun cycle ne se termine le mois d'avant : pas d'heures variables sur cette paie." : g.fs.map(f => esc(f.libelle || "Feuille")).join(" + ") + (enCours ? " · compte seulement les jours déjà remplis" : "");
@@ -2880,6 +2902,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const dec = isNum(m.decalage) ? Number(m.decalage) : 1;
     h += `<div class="pa-card"><form class="pa-form" data-pa-form="modele" novalidate>
       <div class="pa-g2"><label for="mf-pas">Taux de prélèvement à la source (%)<input id="mf-pas" name="tauxPAS" inputmode="decimal" autocomplete="off" value="${esc(isNum(m.tauxPAS) ? numIn(Number(m.tauxPAS) * 100) : "")}" placeholder="ex. 9,8"></label>
+      <label for="mf-pomp">Prime pompiers (paie de décembre, €)<input id="mf-pomp" name="pompiers" inputmode="decimal" autocomplete="off" value="${esc(N(m.pompiers) ? numIn(Number(m.pompiers)) : "")}" placeholder="montant brut"></label>
       <label for="mf-dec">Les heures d'un mois sont payées<select id="mf-dec" name="decalage"><option value="0" ${dec === 0 ? "selected" : ""}>le mois même</option><option value="1" ${dec === 1 ? "selected" : ""}>le mois suivant</option><option value="2" ${dec === 2 ? "selected" : ""}>deux mois après</option></select></label></div>
       <fieldset><legend>Éléments fixes du mois (brut)</legend><div class="pa-rl" data-list="fixe">${(m.fixes || []).map(x => lineRow(x, "fixe")).join("")}</div><div class="pa-actions"><button class="link-btn" type="button" data-pa="add-row" data-kind="fixe">+ Ajouter un élément fixe</button></div></fieldset>
       <fieldset><legend>Primes non soumises à cotisations</legend><div class="pa-rl" data-list="ns">${(m.nonSoumis || []).map(x => lineRow(x, "ns")).join("")}</div><div class="pa-actions"><button class="link-btn" type="button" data-pa="add-row" data-kind="ns">+ Ajouter une prime</button></div></fieldset>
@@ -2933,7 +2956,9 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
      Comme dans la feuille Excel : l'appel ne sert qu'aux dépassements après un quart.
      Jour férié travaillé : le quart entier, et ses heures sup., payé en férié (100 %) ;
      à 233 % pour Noël et le jour de l'an, nuit de la veille comprise. */
-  const INC = "INCOMMODES", INC_REPOS = 8, APP = "APPEL", RAP = "RAPPEL", RAPPEL_H = { R: 2, JNT: 1 }, HS = ["HS_NE", "HS_EXO"], FORM_H = 8, REPOS_H = 8;
+  const INC = "INCOMMODES", INC_REPOS = 8, APP = "APPEL", RAP = "RAPPEL", RAPPEL_H = { R: 2, JNT: 1 }, HS = ["HS_NE", "HS_EXO"], FORM_H = 8, REPOS_H = 8, QD_H = 7.8, HS_CYCLE_MAX = 40;
+  /* Rappel : 2 h la nuit (quart 3), un jour R ou un jour férié ; 1 h sinon (JNT) */
+  const rapH = (iso, code, quart) => code === "R" || quart === "3" || estFerie(iso) ? 2 : 1;
   const FER = "FERIES", F233 = "FERIES_233", AUTO = ["HS_NE", INC, APP, RAP, FER, F233];
   function ferieQ(iso, type, quart, hs) {
     if (type && TRAVAIL.indexOf(type) < 0) return null;
@@ -2957,47 +2982,50 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const fq = ferieQ(iso, type, quart, hs);
     if (fq) { if (fq.coef > 1 && rubOf(F233)) out[F233] = fq.h; else if (rubOf(FER)) out[FER] = fq.coef > 1 ? r2(fq.h * fq.coef) : fq.h; }
     if (type === "FORM") {
-      if (estRepos(code)) { if (rubOf("HS_NE")) out.HS_NE = r2(FORM_H + hsvH); if (rubOf(INC) && code === "R") out[INC] = r2(FORM_H + hsvH); if (rubOf(RAP)) out[RAP] = RAPPEL_H[code]; }
+      if (estRepos(code)) { if (rubOf("HS_NE")) out.HS_NE = r2(FORM_H + hsvH); if (rubOf(INC) && code === "R" && !fq) out[INC] = r2(FORM_H + hsvH); if (rubOf(RAP)) out[RAP] = rapH(iso, code, ""); }
       else if (hsvH && rubOf("HS_NE")) out.HS_NE = hsvH;
       return out;
     }
     if (estRepos(code)) {
       const travaille = !!(v || quart || type === "TACHE");
-      if (travaille && (code === "R" || quart === "3") && rubOf(INC)) out[INC] = INC_REPOS;
-      if (travaille && rubOf(RAP)) out[RAP] = RAPPEL_H[code];
-      if (hsvH && code === "R") { if (rubOf(INC)) out[INC] = r2((out[INC] || 0) + hsvH); if (rubOf(RAP) && !out[RAP]) out[RAP] = RAPPEL_H.R; }
+      /* Un jour de repos férié : pas d'incommodes, elles sont comprises dans la majoration du férié */
+      if (travaille && rubOf(INC) && !fq) {
+        const hJ = hs > 0 ? hs : INC_REPOS, inc = code === "R" || quart === "3" ? hJ : quart === "2" ? r2(1 + Math.max(0, hs - REPOS_H)) : 0;
+        if (inc) out[INC] = r2(inc);
+      }
+      if (travaille && rubOf(RAP)) out[RAP] = rapH(iso, code, quart);
+      if (hsvH && code === "R") { if (rubOf(INC) && !fq) out[INC] = r2((out[INC] || 0) + hsvH); if (rubOf(RAP) && !out[RAP]) out[RAP] = 2; }
     } else {
       const eff = quart || code; let inc = 0;
       if (quart === "3" && code !== "3") inc += INC_REPOS;
+      if (quart === "2" && code !== "2") inc += 1;
       if (hs && (eff === "2" || eff === "3")) inc += hs;
       if (inc && rubOf(INC)) out[INC] = r2(inc);
-      if (hs && rubOf(APP)) out[APP] = 1;
+      /* L'heure en plus de la nuit du passage à l'heure d'hiver n'est pas un dépassement : pas d'heure d'appel */
+      const dst = nuitHiver(iso) && eff === "3" ? 1 : 0;
+      if (hs - dst > 0.004 && rubOf(APP)) out[APP] = 1;
     }
     return out;
   }
   function autoHint(iso, v, q, type, quart) {
-    const code = codeRoulement(iso), hs = hsDe(q), parts = [];
-    if (v === "SUP") parts.push("Supplémentaire : pas d'habillage."); else if (v) parts.push("Habillage : 1.");
+    const code = codeRoulement(iso), hs = hsDe(q), parts = [], au = autoQ(iso, v, q, type, quart, 0), repos = estRepos(code);
+    if (v === "SUP") parts.push("Supplémentaire : pas d'habillage." + (estFerie(iso) && !repos ? " Un jour férié, en supplémentaire, tu peux poser une AAP." : "")); else if (v) parts.push("Habillage : 1.");
     const fq = ferieQ(iso, type, quart, hs);
-    if (fq) parts.push("Jour férié : " + num(fq.h) + " h payées " + Math.round(fq.coef * 100) + " %.");
-    if (type === "FORM") {
-      if (estRepos(code)) { parts.push("Formation : " + FORM_H + " h sup." + (code === "R" && rubOf(INC) ? " et " + FORM_H + " h incommodes (jour R)." : ", pas d'incommodes hors jour R.")); if (rubOf(RAP)) parts.push("Jour " + code + " : " + RAPPEL_H[code] + " h de rappel."); }
-      else parts.push("Formation pendant ton quart prévu : pas d'heures sup.");
-      return parts.join(" ") + " Calculé automatiquement.";
-    }
-    if (estRepos(code)) {
-      const travaille = !!(v || quart || type === "TACHE");
-      if (quart || type === "TACHE") parts.push("Jour " + code + " travaillé : " + REPOS_H + " h sup. préremplies, modifiables.");
-      if (travaille && rubOf(INC)) {
-        if (code === "R") parts.push("Jour R : " + INC_REPOS + " h incommodes.");
-        else if (quart === "3") parts.push("Remplacement de nuit : " + INC_REPOS + " h incommodes.");
-      }
-      if (travaille && rubOf(RAP)) parts.push("Venir un jour " + code + " : " + RAPPEL_H[code] + " h de rappel, pas d'heure d'appel.");
+    if (fq) parts.push("Jour férié : " + num(fq.h) + " h payées " + Math.round(fq.coef * 100) + " %" + (repos ? ", sans incommodes (comprises dans le férié)." : "."));
+    if (type === "FORM" && !repos) return parts.concat(["Formation pendant ton quart prévu : pas d'heures sup."]).join(" ") + " Calculé automatiquement.";
+    if (repos) {
+      if (type === "FORM") parts.push("Formation : " + FORM_H + " h sup.");
+      else if (quart || type === "TACHE") parts.push("Jour " + code + " travaillé : " + num(hs || REPOS_H) + " h sup.");
+      if (au[INC]) parts.push(num(au[INC]) + " h incommodes" + (code === "R" ? " (jour R)." : quart === "2" ? " (de 21 h à 22 h)." : " (la nuit)."));
+      else if (code === "JNT" && !fq && (quart || type)) parts.push("Pas d'incommodes sur un JNT en journée.");
+      if (au[RAP]) parts.push(num(au[RAP]) + " h de rappel, pas d'heure d'appel.");
     } else {
       const eff = quart || code;
       if (quart === "3" && code !== "3" && rubOf(INC)) parts.push("Échange contre une nuit : " + INC_REPOS + " h incommodes, pas d'heures sup.");
+      if (quart === "2" && code !== "2" && rubOf(INC)) parts.push("Échange contre un après-midi : 1 h incommode (21 h–22 h), pas d'heures sup.");
       if (hs && (eff === "2" || eff === "3") && rubOf(INC)) parts.push("Heures sup. après un quart " + eff + " : " + num(hs) + " h incommodes.");
-      if (hs && rubOf(APP)) parts.push("Dépassement : 1 h d'appel.");
+      if (nuitHiver(iso) && eff === "3") parts.push("Nuit du passage à l'heure d'hiver : 9 h de quart, donc 1 h sup. et 1 h incommode, sans heure d'appel.");
+      if (au[APP]) parts.push("Dépassement : 1 h d'appel.");
     }
     return parts.length ? parts.join(" ") + " Calculé automatiquement." : "";
   }
@@ -3026,6 +3054,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       else { if (el.dataset.auto) { el.value = ""; delete el.dataset.auto; } el.readOnly = false; }
     });
     if (form.dataset.paForm === "jour" && hsEl && !hsEl.dataset.auto && type !== "FORM" && estRepos(codeRoulement(iso)) && (quart || type === "TACHE") && !String(hsEl.value).trim() && !(hsx && String(hsx.value).trim())) { hsEl.value = String(REPOS_H); hsEl.dataset.prefill = "1"; return syncAuto(form); }
+    if (form.dataset.paForm === "jour" && hsEl && !hsEl.dataset.auto && !hsEl.dataset.dst && !estRepos(codeRoulement(iso)) && nuitHiver(iso) && (quart || codeRoulement(iso)) === "3" && !String(hsEl.value).trim() && !(hsx && String(hsx.value).trim())) { hsEl.value = "1"; hsEl.dataset.prefill = "1"; hsEl.dataset.dst = "1"; return syncAuto(form); }
     if (hint) hint.textContent = autoHint(iso, v, q, type, quart);
   }
   function normDay(d) {
@@ -3086,7 +3115,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   /* Rubriques les plus utilisées sur tes feuilles en premier */
   function topRubs() {
     const cnt = {}; for (const f of P.feuilles) for (const k in (f.quantites || {})) cnt[k] = (cnt[k] || 0) + 1;
-    const ed = rubs().filter(r => !isDerived(r)), order = ed.map(r => r.code);
+    const ed = rubs().filter(r => !isDerived(r) && !r.virt), order = ed.map(r => r.code);
     return ed.slice().sort((a, b) => (cnt[b.code] || 0) - (cnt[a.code] || 0) || order.indexOf(a.code) - order.indexOf(b.code));
   }
   function saisieCard(f) {
@@ -3111,6 +3140,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     if (codes.length) h += `<div class="pa-tw"><table class="pa-tbl"><thead><tr><th>Rubrique</th><th class="r">Saisi</th><th class="r">Prévu</th></tr></thead><tbody>${codes.map(c => { const r = rubOf(c), u = r ? r.unite : "u"; return `<tr><td>${esc(r ? r.libelle : c)}</td><td class="r">${N(q[c]) ? qtyStr(N(q[c]), u) : "—"}</td><td class="r pa-estv">${N(prevu[c]) ? qtyStr(N(prevu[c]), u) : "—"}</td></tr>`; }).join("")}</tbody></table></div>`;
     else h += '<p class="pa-cap">Rien de saisi pour l\'instant. Touche un jour ci-dessous pour noter tes heures.</p>';
     if (variable != null) h += `<p class="pa-cap">Heures et primes saisies : ≈ ${fe(variable)} brut.</p>`;
+    const hsTot = N((f.quantites || {}).HS_NE) + N((f.quantites || {}).HS_EXO);
+    if (hsTot > HS_CYCLE_MAX) h += `<p class="pa-alert warn">${num(hsTot)} h sup. dans ce cycle : les ${num(r2(hsTot - HS_CYCLE_MAX))} h au-delà de ${HS_CYCLE_MAX} h sont majorées à 150 % et mises en heures à récupérer, pas payées.</p>`;
     if (info && hasJours(f) && t <= f.fin) h += '<p class="pa-hint">La paie estimée compte seulement ce que tu as déjà saisi : elle monte au fil du cycle.</p>';
     else if (info && !hasJours(f) && f.prevision) h += '<p class="pa-hint">Pour l\'instant, la paie estimée part des heures prévues. Dès ta première journée saisie, elle suit ce que tu notes.</p>';
     const detH = h.slice(det0); h = h.slice(0, det0);
@@ -3632,6 +3663,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       const a = al[0], dep = a.pr.dec != null && -a.pr.min.v > a.pr.dec;
       it.push({ cls: "bad", t: "Compte " + deNom(courtCompte(a.c)) + (dep ? " au-delà du découvert" : " à découvert") + " le " + fmtShort.format(dateOf(a.pr.min.d)) + " (≈ " + e0(a.pr.min.v) + ")" + (al.length > 1 ? ", compte " + deNom(courtCompte(al[1].c)) + " aussi" : ""), b: '<button type="button" class="link-btn" data-goto="comptes">Voir</button>' });
     }
+    if (paReady()) { const cc = compteurs(); if (cc && t.slice(5, 7) === "12" && cc.rtt > 0) it.push({ cls: "warn", t: pl(cc.rtt, "RTT", "RTT") + " à poser avant le 31 décembre", b: '<button type="button" class="link-btn" data-goto="paie" data-pa-tab="planning">Voir</button>' });
+      if (cc && cc.bientot.length) it.push({ cls: "warn", t: pl(cc.bientot[0].n, "TF expire", "TF expirent") + " le " + fmtShort.format(dateOf(cc.bientot[0].exp)), b: '<button type="button" class="link-btn" data-goto="paie" data-pa-tab="planning">Voir</button>' }); }
     if (paReady()) { const ar = jARattraper(); if (ar.length) it.push({ cls: "bad", t: "Ton J du " + fmtShort.format(dateOf(ar[0])) + " est à rattraper", b: `<button type="button" class="link-btn" data-goto="paie" data-pa-tab="planning" data-plan-date="${ar[0]}">Voir</button>` }); }
     const p0 = periodFor(t), c0 = p0 ? conseilDe(p0) : null, n0 = p0 ? daysBetween(p0.debut, t) : -1, vu = S.meta && S.meta.conseilVu && p0 && S.meta.conseilVu[p0.id];
     if (c0 && !c0.sansPrev && n0 >= 0 && n0 <= 6 && !vu && !(c0.cas === "plus" && c0.ajout && c0.ajout.length)) {
@@ -3682,6 +3715,10 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       <div class="hsv">${hsvBlock(iso, j, false)}</div>
       <div class="pa-g2">${main.map(field).join("")}</div>
       ${others.length ? `<details class="pa-more" ${otherOpen ? "open" : ""}><summary>Autres rubriques</summary><div class="pa-g2">${others.map(field).join("")}</div></details>` : ""}
+      <details class="pa-more"${j && (j.hsRecup || j.rappelCP) ? " open" : ""}><summary>Plus d'options</summary>
+        <label class="chkline"><input type="checkbox" name="hsRecup"${j && j.hsRecup ? " checked" : ""}> Heures sup. à récupérer en temps (pas payées, × 1,25 dans le compteur)</label>
+        <label class="chkline"><input type="checkbox" name="rappelCP"${j && j.rappelCP ? " checked" : ""}> Rappelé pendant mes congés (72,10 € par jour et 2 CP en plus : remplis le formulaire « Rappel pendant les congés »)</label>
+      </details>
       <label for="${p}-note">Note<input id="${p}-note" name="note" value="${esc(j && j.note || "")}" placeholder="ex. formation, remplacement"></label>
       <div class="pa-actions"><button class="mini" type="submit">Enregistrer la journée</button>${j ? `<button class="link-btn danger" type="button" data-pa="clear-day" data-id="${esc(f.id)}" data-date="${iso}">Effacer la journée</button>` : ""}</div>
     </form>` : qtyChips(q);
@@ -3733,7 +3770,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     if (r.vide && !(f.jours || {})[iso]) { toast("Note au moins un poste, une heure, une prime ou un congé pour ce jour."); return; }
     paBusy(form, true);
     const jOb = !r.vide && r.day.type && TRAVAIL.indexOf(r.day.type) < 0 && codeRoulement(iso) === "JN" && jStatut(iso) === "v" && !rattDe(iso);
-    const ok = await writeJour(f, iso, r.vide ? null : r.day, jOb ? "J obligatoire posé : à rattraper sur le J vert d'une autre ligne (voir Planning)" : "Journée du " + cap(DAYF.format(dateOf(iso))) + " enregistrée");
+    const rttX = !r.vide && rttTrop(f, iso, r.day);
+    const ok = await writeJour(f, iso, r.vide ? null : r.day, jOb ? "J obligatoire posé : à rattraper sur le J vert d'une autre ligne (voir Planning)" : rttX ? "Enregistré, mais attention : pas plus de 3 RTT d'affilée" : "Journée du " + cap(DAYF.format(dateOf(iso))) + " enregistrée");
     paBusy(form, false);
     if (ok) { P.open.delete("d:" + iso); if (P.paoOpen === iso) P.paoOpen = null; paClean(); }
   }
@@ -3826,7 +3864,9 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const day = { q, note }; if (type) day.type = type; if (quart) day.quart = quart; if (poste) day.poste = poste; if (pao.length) day.pao = pao;
     if (prevH.hsv && prevH.hsv.length) day.hsv = prevH.hsv.slice();
     if (prevH.ratt && type === "TACHE") day.ratt = prevH.ratt;
-    return { day, vide: !Object.keys(q).length && !note && !type && !poste && !quart && !day.hsv };
+    if (fd.get("hsRecup")) day.hsRecup = true;
+    if (fd.get("rappelCP")) day.rappelCP = true;
+    return { day, vide: !Object.keys(q).length && !note && !type && !poste && !quart && !day.hsv && !day.hsRecup && !day.rappelCP };
   }
   function paoBoxReset(box) {
     qsa("input", box).forEach(i => { i.value = ""; i.readOnly = false; });
@@ -3927,8 +3967,15 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     if (apres && gapAp < REPOS_MIN_H) raisons.push("Seulement " + num(gapAp) + " h de repos avant " + libW(apres) + " (il en faut " + REPOS_MIN_H + ").");
     const ls = [lundiDe(isoOf(new Date(prop.s)))]; const l2 = lundiDe(isoOf(new Date(prop.e - 60000))); if (l2 !== ls[0]) ls.push(l2);
     const sems = ls.map(l => { const a = at(l, "00:00"), b = at(isoAdd(l, 7), "00:00"), r = plusLongRepos(tous, a, b), r0 = plusLongRepos(shifts, a, b); return Object.assign({ lundi: l, ok: r.h >= REPOS_SEM_H, base: r0.h, baseDe: r0.de, baseA: r0.a }, r); });
+    const jT = new Set(tous.map(w => isoOf(new Date(w.s)))), j0 = isoOf(new Date(prop.s)); let run = 1;
+    for (let x = isoAdd(j0, -1); jT.has(x); x = isoAdd(x, -1)) run++;
+    for (let x = isoAdd(j0, 1); jT.has(x); x = isoAdd(x, 1)) run++;
+    const six = { n: run, ok: run <= 6 };
+    if (!six.ok) raisons.push("Ce serait " + run + " jours de travail d'affilée (6 au plus).");
+    const h48 = ls.map(l => { const a = at(l, "00:00"), b = at(isoAdd(l, 7), "00:00"), h = r2(tous.reduce((t, w) => t + Math.max(0, Math.min(w.e, b) - Math.max(w.s, a)) / HMS, 0)); return { lundi: l, h, ok: h <= 48 }; });
+    h48.filter(x => !x.ok).forEach(x => raisons.push("Semaine du " + fmtShort.format(dateOf(x.lundi)) + " : " + num(x.h) + " h de travail (48 h au plus)."));
     sems.filter(x => !x.ok).forEach(x => raisons.push("Semaine du " + fmtShort.format(dateOf(x.lundi)) + " au " + fmtShort.format(dateOf(isoAdd(x.lundi, 6))) + " : ton plus long repos ne ferait que " + num(x.h) + " h d'affilée (il en faut " + REPOS_SEM_H + ")" + (x.base < REPOS_SEM_H ? ". Sans le remplacement, elle n'en a déjà que " + num(x.base) + " h." : ".")));
-    return { ok: !raisons.length, raisons, prop, avant, apres, gapAv, gapAp, sems, tous, rcl, chev };
+    return { ok: !raisons.length, raisons, prop, avant, apres, gapAv, gapAp, sems, tous, rcl, chev, six, h48 };
   }
   const hCourt = ms => { const d = new Date(ms); return d.getHours() + "h" + (d.getMinutes() ? String(d.getMinutes()).padStart(2, "0") : ""); };
   const quand = ms => DAYF.format(new Date(ms)) + " à " + hCourt(ms);
@@ -3953,6 +4000,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
         : "Sans ce quart, ton plus long repos d'affilée serait de " + fenetre(x.base, x.baseDe, x.baseA) + ". Ce quart le coupe : il ne reste que " + fenetre(x.h, x.de, x.a) + ". Il manque " + num(r2(REPOS_SEM_H - x.h)) + " h.";
       out.push({ ok: x.ok, t, txt });
     }
+    if (res.six) out.push({ ok: res.six.ok, t: "6 jours de travail d'affilée au plus", txt: "Avec ce quart : " + pl(res.six.n, "jour", "jours") + " de travail d'affilée." });
+    (res.h48 || []).forEach(x => out.push({ ok: x.ok, t: "48 h par semaine au plus · semaine du " + fmtShort.format(dateOf(x.lundi)), txt: "Avec ce quart : " + num(x.h) + " h de travail dans la semaine." }));
     return out;
   }
   const justifHTML = list => `<ul class="rp-just">${list.map(x => `<li><span class="m ${x.ok ? "y" : "n"}" aria-label="${x.ok ? "Respecté" : "Non respecté"}">${x.ok ? "✓" : "✗"}</span><span><b>${esc(x.t)}</b>${esc(x.txt)}</span></li>`).join("")}</ul>`;
@@ -3997,18 +4046,20 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const rf = rubOf(FER), r233 = rubOf(F233);
     let eur = 0; const parts = [];
     for (const x of fer) { const tx = x.coef > 1 && r233 ? N(r233.taux) : rf ? N(rf.taux) * x.coef : 0; eur += x.h * tx; parts.push(num(x.h) + " h de férié" + (x.coef !== 1 ? " payées " + Math.round(x.coef * 100) + " %" : "")); }
+    const pu = panierU(); if (pu) { eur += pu; parts.push("1 panier"); }
     return { eur: r2(eur), parts, ferie: fer.reduce((t, x) => t + x.h, 0) };
   }
-  const coutTxt = js => { const cs = js.map(coutRCL), eur = r2(cs.reduce((t, x) => t + x.eur, 0)), parts = [].concat.apply([], cs.map(x => x.parts)); return eur ? "Quart férié : tu perds " + parts.join(", ") + ", environ " + fe(eur) + " brut." : "Ne te coûte rien (absence autorisée payée)."; };
+  const coutTxt = js => { const cs = js.map(coutRCL), eur = r2(cs.reduce((t, x) => t + x.eur, 0)), parts = [].concat.apply([], cs.map(x => x.parts)); return eur ? "Tu perds " + parts.join(", ") + ", environ " + fe(eur) + " brut." : "Ne te coûte rien (absence autorisée payée)."; };
   /* Ce que rapporte un remplacement, avec les mêmes règles que la Saisie */
   function gainRempl(iso, c, chg) {
     const code = codeRoulement(iso), repos = estRepos(code), q = {};
-    if (repos) { if (rubOf("HS_NE")) q.HS_NE = REPOS_H; Object.assign(q, autoQ(iso, "OP", q, "", c)); }
+    if (repos) { if (rubOf("HS_NE")) q.HS_NE = c === "JN" ? QD_H : REPOS_H; Object.assign(q, autoQ(iso, "OP", q, "", c)); }
     else if (chg) Object.assign(q, autoQ(iso, "OP", {}, "", c));
     else {
       /* Quart en plus d'un quart prévu : 8 h sup., 8 h incommodes s'il est de nuit, férié éventuel */
       if (rubOf("HS_NE")) q.HS_NE = REPOS_H;
       if (c === "3" && rubOf(INC)) q[INC] = INC_REPOS;
+      if (c === "2" && rubOf(INC)) q[INC] = 1;
       const fq = ferieQ(iso, "", c, 0); if (fq) { if (fq.coef > 1 && rubOf(F233)) q[F233] = fq.h; else if (rubOf(FER)) q[FER] = fq.h; }
     }
     delete q.HS_EXO;
@@ -4129,6 +4180,99 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   }
 
   /* Rendu de l'onglet Paie */
+  /* ---------- 1.16 : règles du guide du personnel posté 3x8 continu ---------- */
+  /* Compteurs : CP, heures à récupérer, RTT et TF, d'après le dernier relevé de Fiori puis ce qui est noté depuis */
+  const HS_AN_MAX = 220;
+  const hMin = h => { const t = Math.round(Math.abs(N(h)) * 60); return (h < 0 ? "−" : "") + Math.floor(t / 60) + " h " + String(t % 60).padStart(2, "0"); };
+  function parseHeures(v) { v = String(v || "").trim(); if (!v) return 0; const m = /^(\d+)\s*[:h]\s*(\d{1,2})$/i.exec(v); if (m) return r2(Number(m[1]) + Number(m[2]) / 60); const n = parseNum(v); return n == null ? NaN : n; }
+  function compteurs() {
+    const c = P.compteurs; if (!c || !c.le) return null;
+    const t = todayISO(), le = c.le, yT = t.slice(0, 4), notes = [];
+    for (const f of P.feuilles) for (const d in (f.jours || {})) if (d > le && f.jours[d]) notes.push({ d, j: f.jours[d] });
+    notes.sort((a, b) => a.d.localeCompare(b.d));
+    let cp = N(c.cp), hrs = N(c.hrs);
+    const det = { cp: 0, rhs: 0, recup: 0, exces: 0, rappel: 0 };
+    let prevRappel = null;
+    notes.forEach(({ d, j }) => {
+      if (j.type === "CP") { cp--; det.cp++; }
+      if (j.type === "RHS") { const h = codeRoulement(d) === "JN" ? QD_H : 8; hrs -= h; det.rhs += h; }
+      if (j.rappelCP) { if (!prevRappel || daysBetween(prevRappel, d) > 3) { cp += 2; det.rappel++; } prevRappel = d; }
+    });
+    /* Heures sup. à récupérer (× 1,25) et au-delà de 40 h dans un cycle (× 1,5) */
+    for (const f of P.feuilles) {
+      const js = f.jours || {}; let recup = 0;
+      for (const d in js) if (d > le && js[d] && js[d].hsRecup) recup += hsDe(js[d].q || {});
+      const q = f.quantites || {}, tot = N(q.HS_NE) + N(q.HS_EXO), exces = f.debut > le ? Math.max(0, tot - HS_CYCLE_MAX) : 0, rEff = Math.min(recup, Math.max(0, tot - exces));
+      hrs += rEff * 1.25 + exces * 1.5; det.recup += rEff; det.exces += exces;
+    }
+    /* RTT : 9 par année civile, sans report */
+    const rttPoses = notes.filter(x => x.j.type === "RTT" && x.d.slice(0, 4) === yT).length;
+    const rtt = (le.slice(0, 4) === yT ? N(c.rtt) : 9) - rttPoses;
+    /* TF : 6 en janvier, 5 en juillet, valables un an ; les plus anciens partent en premier */
+    const lots = [{ n: N(c.tf), de: le, exp: c.tfExp || isoAdd(le, 365) }];
+    for (let y = Number(le.slice(0, 4)); y <= Number(yT); y++) [[y + "-01-01", 6], [y + "-07-01", 5]].forEach(([d, n]) => { if (d > le && d <= t) lots.push({ n, de: d, exp: isoAdd(d, 365) }); });
+    notes.filter(x => x.j.type === "TF").forEach(x => { const l = lots.filter(l => l.n > 0 && l.de <= x.d && l.exp >= x.d).sort((a, b) => a.exp.localeCompare(b.exp))[0]; if (l) l.n--; });
+    const tf = lots.filter(l => l.exp >= t).reduce((s, l) => s + Math.max(0, l.n), 0);
+    const bientot = lots.filter(l => l.n > 0 && l.exp >= t && daysBetween(t, l.exp) <= 45).sort((a, b) => a.exp.localeCompare(b.exp));
+    /* Heures sup. payées dans l'année (notées dans l'appli) */
+    const hsAn = P.feuilles.filter(f => String(f.fin || "").slice(0, 4) === yT).reduce((s, f) => { const q = ajustQ(f, Object.assign({}, f.quantites || {})); return s + N(q.HS_NE) + N(q.HS_EXO); }, 0);
+    /* Absences qui retirent des RTT l'année d'après (d'octobre à septembre) */
+    const ref = t.slice(5) >= "10-01" ? yT : String(Number(yT) - 1), deb = (Number(ref) - 1) + "-09-30", fin = ref + "-09-30";
+    let abs = 0; for (const f of P.feuilles) for (const d in (f.jours || {})) { const j = f.jours[d]; if (d > deb && d <= fin && j && ["MAL", "RCL", "ABS"].indexOf(j.type) >= 0) abs++; }
+    return { cp: r2(cp), hrs: r2(hrs), rtt, tf, bientot, det, le, hsAn: r2(hsAn), abs, absRef: ref, rttRepris: Math.floor(abs * 9 / 365) };
+  }
+  function compteursHTML() {
+    if (!paReady()) return "";
+    const c = compteurs(), ro = !canW(), t = todayISO();
+    if (P.cptEdit && !ro) {
+      const v = P.compteurs || {};
+      return `<section class="pa-card cpt-card"><span class="eyebrow">Mes compteurs</span><form class="pa-form" data-pa-form="compteurs" novalidate>
+        <p class="pa-cap">Recopie ce que Fiori affiche aujourd'hui (Détail des jours disponibles).</p>
+        <div class="pa-g2"><label>CP restants (jours)<input name="cp" inputmode="decimal" autocomplete="off" value="${esc(v.cp != null ? numIn(v.cp) : "")}" placeholder="ex. 14"></label>
+        <label>Heures à récupérer<input name="hrs" inputmode="text" autocomplete="off" value="${esc(v.hrs != null ? hMin(v.hrs).replace(" h ", ":") : "")}" placeholder="ex. 75:27"></label>
+        <label>RTT restants cette année<input name="rtt" inputmode="numeric" autocomplete="off" value="${esc(v.rtt != null ? String(v.rtt) : "")}" placeholder="ex. 0"></label>
+        <label>TF restants<input name="tf" inputmode="numeric" autocomplete="off" value="${esc(v.tf != null ? String(v.tf) : "")}" placeholder="ex. 0"></label></div>
+        <label>Les plus anciens TF expirent le (facultatif)<input type="date" name="tfExp" value="${esc(v.tfExp || "")}"></label>
+        <p class="form-msg" role="alert"></p><div class="pa-actions"><button class="mini" type="submit">Enregistrer</button><button class="mini ghost" type="button" data-pa="cpt-annul">Annuler</button></div></form></section>`;
+    }
+    if (!c) return ro ? "" : '<section class="pa-card cpt-card"><div class="pa-row"><span class="eyebrow">Mes compteurs</span><button class="link-btn" type="button" data-pa="cpt-edit">Renseigner</button></div><p class="pa-hint">CP, heures à récupérer, RTT et TF : recopie-les une fois depuis Fiori, l\'appli les tient à jour avec ce que tu notes.</p></section>';
+    const al = [];
+    if (t.slice(5, 7) === "12" && c.rtt > 0) al.push(`⚠ ${pl(c.rtt, "RTT", "RTT")} à poser avant le 31 décembre : ils ne passent pas à l'année suivante.`);
+    c.bientot.forEach(l => al.push(`⚠ ${pl(l.n, "TF expire", "TF expirent")} le ${DAYF.format(dateOf(l.exp))}.`));
+    if (c.hsAn >= HS_AN_MAX - 20) al.push(`${num(c.hsAn)} h sup. payées cette année : au-delà de ${HS_AN_MAX} h, elles donnent du repos compensateur à prendre sous 2 mois.`);
+    return `<section class="pa-card cpt-card"><div class="pa-row"><span class="eyebrow">Mes compteurs</span>${ro ? "" : '<button class="link-btn" type="button" data-pa="cpt-edit">Mettre à jour</button>'}</div>
+      <dl class="cpt-g"><div><dt>CP</dt><dd>${esc(num(c.cp))} j</dd></div><div><dt>Heures à récupérer</dt><dd>${esc(hMin(c.hrs))}</dd></div><div><dt>RTT ${esc(t.slice(0, 4))}</dt><dd>${esc(String(c.rtt))}</dd></div><div><dt>TF</dt><dd>${esc(String(c.tf))}</dd></div></dl>
+      ${al.map(x => `<p class="pa-alert warn">${esc(x)}</p>`).join("")}
+      <details class="pa-how"><summary>Comment c'est calculé ?</summary><p class="pa-hint">Relevé de Fiori du ${esc(DAYF.format(dateOf(c.le)))}, puis ce que tu as noté depuis : ${esc([pl(c.det.cp, "CP posé", "CP posés"), c.det.rhs ? hMin(c.det.rhs) + " de RHS" : "", c.det.recup ? hMin(c.det.recup) + " sup. à récupérer (× 1,25)" : "", c.det.exces ? hMin(c.det.exces) + " au-delà de 40 h dans un cycle (× 1,5)" : "", c.det.rappel ? pl(c.det.rappel, "rappel pendant les congés (+ 2 CP)", "rappels pendant les congés (+ 2 CP chacun)") : ""].filter(Boolean).join(", "))}.</p>
+      <p class="pa-hint">RTT : 9 par an, sans report, 3 d'affilée au plus. TF : 6 en janvier, 5 en juillet, valables un an. CP : à solder au 31 mai. Un RHS ou un TF posé sur un J compte 7,80 h.</p>
+      <p class="pa-hint">Absences d'octobre ${esc(String(Number(c.absRef) - 1))} à septembre ${esc(c.absRef)} (maladie, RCL…) : ${pl(c.abs, "jour", "jours")}, soit ${pl(c.rttRepris, "RTT retiré", "RTT retirés")} l'année d'après.</p></details></section>`;
+  }
+  /* Heures sup. payées d'un cycle : 40 h au plus (au-delà, à récupérer à 150 %), moins celles mises à récupérer ; retenue panier des RCL ; indemnité de rappel pendant les congés */
+  function ajustQ(f, o) {
+    const js = f.jours || {}; let recup = 0, rcl = 0, rappel = 0;
+    for (const d in js) { const j = js[d]; if (!j) continue; if (j.hsRecup) recup += hsDe(j.q || {}); if (j.type === "RCL") rcl++; if (j.rappelCP) rappel++; }
+    const tot = N(o.HS_NE) + N(o.HS_EXO), exces = Math.max(0, tot - HS_CYCLE_MAX), payees = Math.max(0, tot - exces - Math.min(recup, tot - exces));
+    if (tot > 0 && payees < tot - 0.004) { const k = payees / tot; HS.forEach(h => { if (o[h]) o[h] = r2(N(o[h]) * k); }); }
+    if (rcl && rubOf("RET_PANIER")) o.RET_PANIER = rcl;
+    if (rappel && rubOf("IND_RAPPEL_CP")) o.IND_RAPPEL_CP = rappel;
+    return o;
+  }
+  /* Valeur d'un panier : le forfait mensuel (passible et non passible) ramené à un quart */
+  function panierU() {
+    const m = P.modele || {}, l = [].concat(m.fixes || [], m.nonSoumis || []).filter(x => /panier/i.test(x.libelle || ""));
+    const mois = l.reduce((s, x) => s + N(x.montant), 0);
+    return mois > 0 ? r2(mois * 12 / (22 * 365.25 / 35)) : 0;
+  }
+  /* Nuit du passage à l'heure d'hiver : du samedi au dernier dimanche d'octobre */
+  function nuitHiver(iso) { const d = dateOf(iso); if (d.getMonth() !== 9 || d.getDay() !== 6) return false; const dim = dateOf(isoAdd(iso, 1)); return dim.getMonth() === 9 && dim.getDate() > 24; }
+  /* Plus de 3 RTT d'affilée (sur les quarts du roulement) ? */
+  function rttTrop(f, iso, day) {
+    const typeDe = d => d === iso ? day && day.type : ((feuilleDu(d) || {}).jours || {})[d] && feuilleDu(d).jours[d].type;
+    if (!day || day.type !== "RTT") return false;
+    let n = 1;
+    for (const s of [-1, 1]) for (let d = isoAdd(iso, s), k = 0; k < 10; d = isoAdd(d, s), k++) { if (estRepos(codeRoulement(d))) continue; if (typeDe(d) === "RTT") n++; else break; }
+    return n > 3;
+  }
   /* ---------- 1.13 : les 5 lignes de quart du tableau de quarts ----------
      Même cycle de 35 jours pour les 5 lignes, décalé d'une semaine d'une ligne à l'autre.
      Le lundi 19 janvier 2026 est la colonne 1 du tableau : la ligne I y commence sa semaine « 1 1 2 2 2 X R ». */
@@ -4199,7 +4343,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       `<div class="pl-sol-a"><button type="button" class="mini ghost" data-pa="plan-detail" data-date="${s.d}">Voir le détail</button>${ro ? "" : `<button type="button" class="mini" data-pa="plan-ratt" data-j="${isoJ}" data-date="${s.d}" data-n="${s.n}">Je rattrape ce jour-là</button>`}</div></li>`;
     const a = sols.slice(0, 4), b = sols.slice(4);
     return `<p class="pl-k">Où le rattraper</p><ul class="pl-sols">${a.map(item).join("")}</ul>` + (b.length ? `<details class="pa-more"><summary>${b.length} autre${b.length > 1 ? "s" : ""} possibilité${b.length > 1 ? "s" : ""}</summary><ul class="pl-sols">${b.map(item).join("")}</ul></details>` : "") +
-      '<p class="pa-hint">Payé comme un remplacement : 8 h sup., rappel, et incommodes sur un jour R.</p>';
+      '<p class="pa-hint">Payé comme un remplacement : 7,80 h sup. (un J), rappel, et incommodes sur un jour R.</p>';
   }
   function jBlocHTML(iso) {
     const st = jStatut(iso), pose = jPose(iso), t = todayISO(), ro = !canW(), poseTxt = pose ? TYPES_COURT[pose] || pose : "";
@@ -4208,7 +4352,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       h += `<p><b>Ton J est obligatoire (vert).</b> ${pose ? "Tu l'as posé (" + esc(poseTxt) + ") : il faut le rattraper sur le J vert d'une autre ligne, avant ou après." : "Si tu le poses (CP, RTT, RHS…), il faudra le rattraper sur le J vert d'une autre ligne, avant ou après."}</p>`;
       if (pose || iso >= t || rattDe(iso)) h += rattHTML(iso);
     } else if (st === "j") h += `<p><b>Ton J n'est pas obligatoire (jaune).</b> Si tu ne viens pas, pose une absence (CP, RTT, RHS…), sans rattrapage. Si tu viens, c'est payé normalement.</p>` + (pose ? `<p class="pl-ok">✓ Posé : ${esc(poseTxt)}.</p>` : "");
-    else if (st === "o") h += `<p><b>Jour férié : ce J n'est pas travaillé.</b> Sur ta feuille : Férié non travaillé (AAP JF).</p>` + (pose === "AAPJF" ? '<p class="pl-ok">✓ C\'est noté sur ta feuille.</p>' : ro ? "" : `<button type="button" class="mini" data-pa="plan-aapjf" data-date="${iso}">Mettre AAP JF sur ma feuille</button>`);
+    else if (st === "o") h += `<p><b>Jour férié : ce J est chômé.</b> Pas d'avis d'absence à faire ; sur ta feuille, il apparaît en Férié non travaillé (AAP JF).</p>` + (pose === "AAPJF" ? '<p class="pl-ok">✓ C\'est noté sur ta feuille.</p>' : ro ? "" : `<button type="button" class="mini" data-pa="plan-aapjf" data-date="${iso}">Mettre AAP JF sur ma feuille</button>`);
     else {
       h += `<p><b>Le tableau ${iso.slice(0, 4)} n'est pas encore dans l'appli.</b> Regarde sur ton tableau si ce J est vert (obligatoire), jaune (non obligatoire) ou orange (férié).${estFerie(iso) ? " C'est un jour férié : il est sûrement orange, donc non travaillé (AAP JF)." : ""}</p>`;
       if (pose || rattDe(iso)) h += (pose ? `<p>Tu l'as posé (${esc(poseTxt)}). S'il est vert, il faut le rattraper sur le J vert d'une autre ligne.</p>` : "") + rattHTML(iso);
@@ -4237,7 +4381,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       cells.push(`<button type="button" class="${cls.join(" ")}" data-pa="plan-jour" data-date="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(lbl)}"><b>${k}</b><span class="pl-c ${CODE_CLS[c] || ""}">${esc(CODE_AFF[c] || "·")}</span>${tag ? `<small>${esc(tag)}</small>` : ""}</button>`);
     }
     TD_CACHE = prevTD;
-    let h = `<section class="pa-card pl-card"><div class="pl-head"><button type="button" class="mini ghost" data-pa="plan-mois" data-delta="-1" aria-label="Mois précédent">‹</button><h3>${esc(cap(MOISL.format(new Date(y, m, 1))))}</h3><button type="button" class="mini ghost" data-pa="plan-mois" data-delta="1" aria-label="Mois suivant">›</button></div>` +
+    let h = compteursHTML() + `<section class="pa-card pl-card"><div class="pl-head"><button type="button" class="mini ghost" data-pa="plan-mois" data-delta="-1" aria-label="Mois précédent">‹</button><h3>${esc(cap(MOISL.format(new Date(y, m, 1))))}</h3><button type="button" class="mini ghost" data-pa="plan-mois" data-delta="1" aria-label="Mois suivant">›</button></div>` +
       `<p class="pl-ligne">${L ? "Ligne " + ROMAIN[L] : "Ton roulement"}${ym !== t.slice(0, 7) || sel !== t ? ` · <button type="button" class="link-btn" data-pa="plan-auj">Aujourd'hui</button>` : ""}</p>` +
       `<div class="pl-cal" role="group" aria-label="Ton planning du mois"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${cells.join("")}</div>` +
       '<p class="pl-leg"><span><i class="pl-c c1">1</i>matin</span><span><i class="pl-c c2">2</i>après-midi</span><span><i class="pl-c c3">3</i>nuit</span><span><i class="pl-c cj">J</i>journée</span><span><i class="pl-c cx">X</i>non travaillé</span><span><i class="pl-c cr">R</i>repos hebdo</span></p>' +
@@ -4284,7 +4428,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const f = await feuillePour(d); if (!f) return false;
     const j0 = (f.jours || {})[d] || null; if (j0 && (j0.type || j0.quart)) { toast("Il y a déjà autre chose de noté le " + DAYF.format(dateOf(d)) + "."); return false; }
     const hv = hsvDe(j0), q = Object.assign({}, (j0 && j0.q) || {});
-    if (rubOf("HS_NE")) q.HS_NE = r2(REPOS_H + hv);
+    if (rubOf("HS_NE")) q.HS_NE = r2(QD_H + hv);
     Object.assign(q, autoQ(d, (j0 && j0.poste) || "", q, "TACHE", "", hv));
     const day = { q, note: "Rattrapage du J du " + DAYF.format(dateOf(isoJ)) + (n ? ", sur le J de la ligne " + ROMAIN[n] : ""), type: "TACHE", ratt: isoJ };
     ["hsv", "pao", "poste"].forEach(k => { if (j0 && j0[k]) day[k] = j0[k]; });
@@ -4306,7 +4450,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const pose = jPose(iso), r = rattDe(iso);
     if (st === "v") return pose ? (r ? "J obligatoire posé, rattrapé le " + DAYF.format(dateOf(r.d)) + "." : "J obligatoire posé : à rattraper sur le J vert d'une autre ligne.") : "J obligatoire (vert). Si tu le poses, il faudra le rattraper sur le J vert d'une autre ligne.";
     if (st === "j") return "J non obligatoire (jaune) : si tu ne viens pas, choisis une absence dans « Journée ». Si tu viens, c'est payé normalement.";
-    if (st === "o") return "Jour férié, ce J n'est pas travaillé : choisis « Férié non travaillé (AAP JF) » dans « Journée ».";
+    if (st === "o") return "Jour férié, ce J est chômé : pas d'avis d'absence à faire ; sur la feuille, « Férié non travaillé (AAP JF) ».";
     return "Tableau " + iso.slice(0, 4) + " pas encore dans l'appli : regarde la couleur de ce J sur ton tableau." + (pose ? " S'il est vert, il faut le rattraper." : "");
   }
   const PA_PANELS = { saisie: pSaisie, planning: pPlanning, rempl: pRempl, prevision: pPrevision, paies: pPaies, feuilles: pFeuilles, modele: pModele };
@@ -4324,6 +4468,17 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     renderTiles();
     renderConseil();
     renderAnalyse();
+  }
+  async function saveCompteurs(form) {
+    const fd = new FormData(form), msg = form.querySelector(".form-msg"), val = n => String(fd.get(n) || "").trim();
+    const cp = parseNum(val("cp") || "0"), hrs = parseHeures(val("hrs")), rtt = parseNum(val("rtt") || "0"), tf = parseNum(val("tf") || "0"), tfExp = val("tfExp");
+    if ([cp, rtt, tf].some(x => x == null || isNaN(x) || x < 0) || isNaN(hrs)) { msg.textContent = "Écris des nombres, par exemple 14 pour les CP et 75:27 pour les heures."; return; }
+    const body = { le: todayISO(), cp, hrs, rtt: Math.round(rtt), tf: Math.round(tf), maj: new Date().toISOString() }; if (/^\d{4}-\d{2}-\d{2}$/.test(tfExp)) body.tfExp = tfExp;
+    if (document.activeElement) document.activeElement.blur();
+    P.cptEdit = false; if (P.dirty === "planning") { P.dirty = null; P.dirtyEl = null; }
+    const ok = await run(() => S.db.doc("config/compteurs").set(body), "Compteurs enregistrés");
+    if (!ok) P.cptEdit = true;
+    planRender(false);
   }
   function planRender(voir) {
     const pn = qs("#pa-planning"); if (pn) pn.innerHTML = pPlanning();
@@ -4394,7 +4549,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const body = Object.assign(base, vals, { mois, datePaiement: String(fd.get("datePaiement") || "") || null, note: String(fd.get("note") || "").trim(), maj: new Date().toISOString() });
     if (anyQ) body.quantites = quantites; else delete body.quantites;
     const lier = new Set(fd.getAll("lier").map(String));
-    if (!body.prevu && lier.size) { const est = estimer(P.feuilles.filter(f => lier.has(f.id))); if (est) body.prevu = { brut: r2(est.brut), net: r2(est.net), imposable: r2(est.imposable), pas: r2(est.pas), netPaye: r2(est.netPaye), calculeLe: new Date().toISOString() }; }
+    if (!body.prevu && lier.size) { const est = estimer(P.feuilles.filter(f => lier.has(f.id)), body.mois); if (est) body.prevu = { brut: r2(est.brut), net: r2(est.net), imposable: r2(est.imposable), pas: r2(est.pas), netPaye: r2(est.netPaye), calculeLe: new Date().toISOString() }; }
     const feuilles = P.feuilles.slice();
     paBusy(form, true);
     const ok = await run(async () => {
@@ -4500,7 +4655,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     if (I.etape === "lecture") return '<div class="pa-card bul-imp"><span class="eyebrow">Bulletin</span><p class="pa-cap">Lecture du PDF… La première fois, il faut du réseau pour charger le lecteur de PDF.</p></div>';
     if (I.etape === "erreur") return `<div class="pa-card bul-imp"><span class="eyebrow">Bulletin</span><p class="pa-alert warn">${esc(I.msg)}</p><div class="pa-actions"><button class="mini ghost" type="button" data-bul="fermer">Fermer</button></div></div>`;
     const b = I.b, deja = P.bulletins.find(x => x.mois === b.mois), cands = P.feuilles.filter(f => (!isPaid(f) && (!paiePrevue(f) || paiePrevue(f) <= b.mois)) || f.bulletin === (deja && deja.id) || I.lier.has(f.id)).sort(asc);
-    const lies = cands.filter(f => I.lier.has(f.id)), est = lies.length ? estimer(lies) : null;
+    const lies = cands.filter(f => I.lier.has(f.id)), est = lies.length ? estimer(lies, b.mois) : null;
     const ligneM = (t, p, r) => `<tr><td>${t}</td>${est ? `<td class="r pa-estv">${fe(p)}</td>` : ""}<td class="r">${fe(r)}</td>${est ? `<td class="r">${isNum(p) && isNum(r) ? sEur(r - p) : "—"}</td>` : ""}</tr>`;
     let h = `<div class="pa-card bul-imp"><span class="eyebrow">Bulletin lu · ${esc(I.nom)}</span><h3>${esc(monthLabel(b.mois))} · net payé ${fe(b.netPaye)}</h3>`;
     h += `<p class="pa-cap">${b.datePaiement ? "Payé le " + esc(dLabel(b.datePaiement)) + " · " : ""}brut ${fe(b.brut)} · impôt ${fe(b.pas)}${b.tauxPAS != null ? " (" + pct(b.tauxPAS) + ")" : ""}</p>`;
@@ -4538,7 +4693,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   async function bulEnregistrer() {
     const I = P.bulImport; if (!I || I.etape !== "revue") return;
     const b = I.b, deja = P.bulletins.find(x => x.mois === b.mois), bid = deja ? deja.id : uniqueBid(b.mois);
-    const lies = P.feuilles.filter(f => I.lier.has(f.id)), est = lies.length ? estimer(lies) : null, props = I.props.filter(x => !I.non.has(x.id));
+    const lies = P.feuilles.filter(f => I.lier.has(f.id)), est = lies.length ? estimer(lies, b.mois) : null, props = I.props.filter(x => !I.non.has(x.id));
     const notes = props.filter(x => x.k === "zero").map(x => x.lib + " : " + qtyStr(x.qte, x.unite) + " sur les feuilles, non payés.");
     const rubriques = b.lignes.map(l => { const o = { libelle: l.libelle, montant: l.montant }; if (l.base != null) o.base = l.base; if (l.taux != null) o.taux = l.taux; if (l.code) o.code = l.code; return o; })
       .concat(b.cotisations != null ? [{ libelle: "Cotisations et contributions salariales", montant: -b.cotisations }] : [])
@@ -4635,7 +4790,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     }
     const cotis = Object.assign({}, (P.modele && P.modele.cotis) || {});
     for (const x of COTIS) { const raw = String(fd.get("c_" + x[0]) || "").trim(); if (!raw) continue; const v = parseNum(raw); if (v == null) { toast("« " + x[1] + " » doit être un nombre."); return; } cotis[x[0]] = v; }
-    const body = Object.assign(P.modele ? strip(P.modele) : {}, { fixes, nonSoumis, rubriques, cotis, tauxPAS: tp == null ? 0 : tp / 100, decalage: Number(fd.get("decalage")), maj: new Date().toISOString(), majPar: "page" });
+    const body = Object.assign(P.modele ? strip(P.modele) : {}, { fixes, nonSoumis, rubriques, cotis, tauxPAS: tp == null ? 0 : tp / 100, pompiers: Math.max(0, parseNum(String(fd.get("pompiers") || "").trim()) || 0), decalage: Number(fd.get("decalage")), maj: new Date().toISOString(), majPar: "page" });
     paBusy(form, true);
     const ok = await run(() => S.db.doc("config/modele").set(body), "Modèle enregistré");
     paBusy(form, false);
@@ -4721,6 +4876,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
         const card = qs("#rp-card"); if (card) card.scrollIntoView({ block: "start" });
         break;
       }
+      case "cpt-edit": { P.cptEdit = true; planRender(false); const fm = qs('[data-pa-form="compteurs"] input'); if (fm) fm.focus(); break; }
+      case "cpt-annul": { P.cptEdit = false; if (P.dirty === "planning") { P.dirty = null; P.dirtyEl = null; } planRender(false); break; }
       case "plan-jour": { P.plan = P.plan || {}; P.plan.sel = el.dataset.date; planRender(true); break; }
       case "plan-pas": { const d = isoAdd(P.plan.sel, Number(el.dataset.delta)); P.plan.sel = d; P.plan.mois = d.slice(0, 7); planRender(false); break; }
       case "plan-mois": { const p0 = P.plan.mois.split("-").map(Number); P.plan.mois = isoOf(new Date(p0[0], p0[1] - 1 + Number(el.dataset.delta), 1)).slice(0, 7); planRender(false); break; }
@@ -4807,6 +4964,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const form = e.target.closest && e.target.closest("form[data-pa-form]"); if (!form) return;
     e.preventDefault();
     const k = form.dataset.paForm;
+    if (k === "compteurs") { saveCompteurs(form); return; }
     if (k === "feuille") saveFeuille(form); else if (k === "bulletin") saveBulletin(form); else if (k === "modele") saveModele(form); else if (k === "jour") { const ae = document.activeElement, box = ae && ae.closest && ae.closest(".pa-paobox"); if (box) paoAdd(form, box); else saveJour(form); }
   });
   document.addEventListener("toggle", function (e) {
@@ -4817,6 +4975,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   }, true);
   function paStart(db) {
     db.doc("config/roulement").onSnapshot(function (s) { P.roulement = s.exists ? s.data() : null; paRender(); }, onError);
+    db.doc("config/compteurs").onSnapshot(function (s) { P.compteurs = s.exists ? s.data() : null; paRender(); }, onError);
     db.doc("config/modele").onSnapshot(function (s) { P.modele = s.exists ? Object.assign({ id: s.id }, s.data()) : null; P.loaded.modele = true; paRender(); renderAll(); }, onError);
     db.collection("feuilles").onSnapshot(function (s) { P.feuilles = s.docs.filter(d => d.exists).map(d => Object.assign({ id: d.id }, d.data())); P.loaded.feuilles = true; paRender(); renderAll(); }, onError);
     db.collection("bulletins").onSnapshot(function (s) { P.bulletins = s.docs.filter(d => d.exists).map(d => Object.assign({ id: d.id }, d.data())); P.loaded.bulletins = true; paRender(); renderAll(); }, onError);
@@ -5142,7 +5301,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   })();
 
   /* ================= Version hors ligne : réglages, bienvenue, sauvegarde, premier mois, lignes du budget ================= */
-  var APP_VERSION = "1.15";
+  var APP_VERSION = "1.16";
   var ROULEMENT_TYPE = {"jours": ["1", "1", "2", "2", "2", "JNT", "R", "R", "JNT", "1", "1", "3", "3", "3", "JNT", "R", "JNT", "JN", "1", "2", "2", "3", "3", "JNT", "R", "JNT", "1", "1", "2", "2", "3", "3", "JNT", "JNT", "R"], "libelles": {"1": "1 · 6h–14h", "2": "2 · 14h–22h", "3": "3 · 22h–6h", "JN": "JN", "JNT": "JNT", "R": "R"}};
   var MODELE_VIERGE = {"decalage": 1, "rubriques": [{"code": "HS_NE", "libelle": "Heures sup. 25 % non exonérées", "unite": "h", "taux": 0}, {"code": "HS_EXO", "exo": true, "libelle": "Heures sup. 25 % exonérées", "unite": "h", "taux": 0}, {"code": "PAO", "libelle": "Heures de PAO", "unite": "h", "taux": 0}, {"code": "INCOMMODES", "libelle": "Heures incommodes 66 %", "unite": "h", "taux": 0}, {"code": "RAPPEL", "libelle": "Heures de rappel", "unite": "h", "taux": 0}, {"code": "APPEL", "libelle": "Heures d'appel", "unite": "h", "taux": 0}, {"code": "FERIES", "libelle": "Jours fériés payés 100 %", "unite": "h", "taux": 0}, {"code": "FERIES_233", "libelle": "Jours fériés payés 233 % (Noël, jour de l'an)", "unite": "h", "taux": 0}, {"code": "PENIBLES", "libelle": "Travaux pénibles 20 %", "unite": "h", "taux": 0}, {"code": "HABILLAGE", "libelle": "Habillage / déshabillage", "unite": "u", "taux": 0}, {"code": "REMPLACEMENT", "controle": false, "libelle": "Jours de remplacement", "unite": "jour", "taux": 0}, {"code": "QUART_HS", "derive": ["HS_NE", "HS_EXO"], "libelle": "Prime de quart sur heures sup.", "unite": "h", "taux": 0}, {"code": "RET_QUART", "derive": ["INCOMMODES"], "libelle": "Retenue quart", "unite": "h", "taux": 0}, {"code": "TF", "libelle": "Tickets flexibilité (8 h par TF)", "unite": "h", "taux": 0}], "fixes": [{"libelle": "Salaire de base", "montant": 0}, {"libelle": "Prime d'ancienneté", "montant": 0}, {"libelle": "Prime de transport P/I", "montant": 0}, {"libelle": "Prime de quart", "montant": 0}, {"libelle": "Prime mensuelle", "montant": 0}, {"imposable": false, "libelle": "Forfait prime de panier", "montant": 0}], "nonSoumis": [{"libelle": "Prime de transport NP/NI", "montant": 0}, {"libelle": "Prime panier non passible", "montant": 0}], "cotis": {"csgAjout": 0, "csgAssiette": 98.25, "csgDed": 6.8, "csgNonDed": 2.9, "deplafonnee": 0.4, "fixes": 0, "hsNetFiscal": 93.32, "pass": 4005, "plafonnee": 11.61, "reducHS": 10.66, "reintegration": 0, "t2": 8.45}, "tauxPAS": 0};
   var PROFIL = null;
