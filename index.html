@@ -1164,6 +1164,16 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
 .lrow.saute .amt s { color: var(--ink-2); }
 
 .cpt-card { display: grid; gap: 8px; }
+.aug-card, .pp-card, .aug-prev { display: grid; gap: 8px; }
+.aug-card h3 { margin: 0; }
+.aug-tot { margin: 0; font-size: 15px; }
+.aug-tot b { font-variant-numeric: tabular-nums; }
+.pa-tbl td small.pa-meta { font-size: 12px; }
+.pp-l { display: grid; gap: 8px; }
+.pp-i { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.pp-t { display: grid; gap: 2px; min-width: 0; flex: 1 1 200px; }
+.pp-res { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pp-i .pa-actions { margin: 0; }
 .cpt-g { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cpt-g div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
 .cpt-g dt { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
@@ -2601,15 +2611,212 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   function sumQ(fs) { const q = {}; for (const f of fs) { const o = ajustQ(f, Object.assign({}, f.quantites || {})); for (const k in o) { const v = Number(o[k]); if (isFinite(v) && v) q[k] = (q[k] || 0) + v; } } return q; }
   function qtyOf(q, r) { const v = N(q[r.code]); if (v) return v; if (isDerived(r)) return r.derive.reduce((s, c) => s + N(q[c]), 0); return 0; }
   function withDerived(q) { const o = Object.assign({}, q); for (const r of rubs()) { if (!o[r.code] && isDerived(r)) { const v = qtyOf(q, r); if (v) o[r.code] = v; } } return o; }
-  function estimer(fs, ym) {
+  /* ---------- Augmentation de salaire (NAO) et primes ponctuelles ----------
+     L'augmentation s'applique à partir d'un mois de paie, sans toucher aux taux enregistrés :
+     - salaire de base : AG (avec son plancher en €) + AI, calculées sur la base actuelle ;
+     - taux horaires : part « taux horaire de base » de chaque rubrique (guide du personnel posté) :
+       appel = taux de base ; rappel et TF = base + ancienneté ; HS 25 % = 1,25 × ; incommodes = 0,66 × ;
+       pénibles = 0,20 × ; férié = base + prime de quart (233 % pour Noël et le jour de l'an) ;
+     - prime de quart = 18 % de la base, mais pas moins que son plancher (minimum de branche) : elle ne bouge que si 18 % de la nouvelle base dépasse le montant actuel ;
+     - prime mensuelle = (base + ancienneté + prime de quart) ÷ 12.
+     L'ancienneté, le panier, la PAO, l'habillage et le transport suivent les minimums de branche ou sont fixes : inchangés. */
+  const AUG_COEF = { APPEL: 1, RAPPEL: 1, TF: 1, HS_NE: 1.25, HS_EXO: 1.25, INCOMMODES: 0.66, PENIBLES: 0.2, FERIES: 1, FERIES_233: 2.33 };
+  const AUG_PQ = { FERIES: 1, FERIES_233: 2.33 };
+  const AUG_PQ_RATIO = ["QUART_HS", "RET_QUART"];
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  const fixeIdx = (m, re, sauf) => (Array.isArray(m.fixes) ? m.fixes : []).findIndex(f => re.test(String(f.libelle || "")) && !(sauf && sauf.test(String(f.libelle || ""))));
+  let augCache = null;
+  function augCalc(m, a) {
+    m = m || P.modele || {}; a = a || m.augmentation;
+    if (!a || !isYM(a.mois)) return null;
+    const cle = JSON.stringify([a, m.fixes, m.rubriques]);
+    if (augCache && augCache.cle === cle) return augCache.v;
+    const v = augCalc0(m, a); augCache = { cle, v }; return v;
+  }
+  function augCalc0(m, a) {
+    const iB = fixeIdx(m, /salaire de base/i);
+    if (iB < 0 || !(N(m.fixes[iB].montant) > 0)) return { erreur: "Ajoute d'abord ton salaire de base dans les éléments fixes, plus bas." };
+    const base0 = N(m.fixes[iB].montant), ag = Math.max(0, N(a.ag)), ai = Math.max(0, N(a.ai)), pl0 = Math.max(0, N(a.plancher));
+    const mAG = ag > 0 ? Math.max(r2(base0 * ag / 100), pl0) : 0, mAI = r2(base0 * ai / 100), inc = r2(mAG + mAI);
+    if (!(inc > 0)) return { erreur: "Indique au moins un pourcentage d'augmentation." };
+    const k = inc / base0, rs = Array.isArray(m.rubriques) ? m.rubriques : [];
+    const app = rs.find(r => r.code === "APPEL" && N(r.taux) > 0);
+    const T = app ? N(app.taux) : base0 / 151.67, H = base0 / T, dT = T * k;
+    const fixes = {}, lignes = [];
+    const newBase = r2(base0 + inc); fixes[iB] = newBase; lignes.push({ lib: m.fixes[iB].libelle, avant: base0, apres: newBase });
+    const iQ = fixeIdx(m, /prime de quart/i, /heure|sup/i);
+    let dPQ = 0, rQ = 1;
+    if (iQ >= 0) {
+      const pq0 = N(m.fixes[iQ].montant), pq1 = r2(Math.max(pq0, newBase * 0.18));
+      dPQ = r2(pq1 - pq0); rQ = pq0 > 0 ? pq1 / pq0 : 1;
+      lignes.push({ lib: m.fixes[iQ].libelle, avant: pq0, apres: pq1, note: dPQ ? "" : "au plancher : ne bouge qu'avec les minimums de branche" });
+      if (dPQ) fixes[iQ] = pq1;
+    }
+    const iM = fixeIdx(m, /prime mensuelle/i);
+    if (iM >= 0) { const pm0 = N(m.fixes[iM].montant), pm1 = r2(pm0 + (inc + dPQ) / 12); fixes[iM] = pm1; lignes.push({ lib: m.fixes[iM].libelle, avant: pm0, apres: pm1 }); }
+    const dQh = dPQ / H, taux = {}, tl = [];
+    for (const r of rs) {
+      if (r.unite === "€") continue;
+      const t0 = N(r.taux); let t1 = null;
+      if (AUG_COEF[r.code] != null) t1 = r4(t0 + AUG_COEF[r.code] * dT + (AUG_PQ[r.code] || 0) * dQh);
+      else if (AUG_PQ_RATIO.indexOf(r.code) >= 0 && rQ !== 1) t1 = r4(t0 * rQ);
+      if (t1 != null && t0 && Math.abs(t1 - t0) > 0.00005) { taux[r.code] = t1; tl.push({ lib: r.libelle, avant: t0, apres: t1 }); }
+    }
+    const brutMois = r2(Object.keys(fixes).reduce((s, i) => s + fixes[i] - N(m.fixes[i].montant), 0));
+    return { mois: a.mois, ag, ai, plancher: pl0, base0, mAG, mAI, inc, newBase, plancherJoue: ag > 0 && mAG > r2(base0 * ag / 100), fixes, taux, lignes, tl, brutMois };
+  }
+  /* L'augmentation compte pour une paie à partir de son mois */
+  function augPour(ym) {
+    const m = P.modele; if (!m || !m.augmentation || !isYM(ym) || ym < m.augmentation.mois) return null;
+    const A = augCalc(m); return A && !A.erreur ? A : null;
+  }
+  const decal = () => P.modele && isNum(P.modele.decalage) ? Number(P.modele.decalage) : 1;
+  /* Mois de paie d'un jour travaillé : celui de sa feuille, sinon le mois suivant */
+  function paieDuJour(iso) { const f = typeof feuilleDu === "function" ? feuilleDu(iso) : null; const p = f ? paiePrevue(f) : null; return p || addMonths(String(iso).slice(0, 7), decal()); }
+  function tauxR(r, iso) { if (r.unite === "€") return 1; const A = iso ? augPour(paieDuJour(iso)) : null; return A && A.taux[r.code] != null ? A.taux[r.code] : N(r.taux); }
+
+  /* Primes ponctuelles : prime classique (comme du salaire) ou prime de partage de la valeur (PPV) :
+     sans cotisations, mais CSG/CRDS ; imposable, sauf si elle est placée sur le PEE */
+  const ponctuelles = () => (P.modele && Array.isArray(P.modele.ponctuelles) ? P.modele.ponctuelles : []).filter(p => p && isYM(p.mois) && N(p.montant) > 0);
+  const ponctDe = ym => ponctuelles().filter(p => p.mois === ym);
+  function ppvCalc(list) {
+    if (!list || !list.length) return null;
+    const c = (P.modele && P.modele.cotis) || {}, ass = (N(c.csgAssiette) || 98.25) / 100;
+    const items = list.map(p => { const mt = N(p.montant), ded = r2(mt * ass * (isNum(c.csgDed) ? N(c.csgDed) : 6.8) / 100), nd = r2(mt * ass * (isNum(c.csgNonDed) ? N(c.csgNonDed) : 2.9) / 100), net = r2(mt - ded - nd);
+      return { id: p.id, libelle: p.libelle || "Prime de partage de la valeur", montant: mt, ded, nd, csg: r2(ded + nd), net, pee: !!p.pee }; });
+    const s = f => r2(items.reduce((t, x) => t + f(x), 0));
+    return { items, montant: s(x => x.montant), csg: s(x => x.csg), verse: s(x => x.pee ? 0 : x.net), place: s(x => x.pee ? x.net : 0), imp: s(x => x.pee ? 0 : x.net + x.nd) };
+  }
+  /* Ce qu'une prime ponctuelle laisse, seule, au taux de prélèvement du modèle */
+  function ponctNet(p) {
+    const tp = N(P.modele && P.modele.tauxPAS);
+    if (p.type === "ppv") { const x = ppvCalc([p]).items[0]; return x.pee ? { place: x.net, csg: x.csg } : { compte: r2(x.net - (x.net + x.nd) * tp), csg: x.csg, impot: r2((x.net + x.nd) * tp) }; }
+    const est0 = estimer([], p.mois, { ponct: [] }), est1 = estimer([], p.mois, { ponct: [p] });
+    return est0 && est1 ? { compte: r2(est1.netPaye - est0.netPaye) } : {};
+  }
+
+  /* Carte « Augmentation de salaire » (Modèle) */
+  function augTable(A) {
+    const row = x => `<tr><td>${esc(x.lib)}${x.note ? `<small class="pa-meta">${esc(x.note)}</small>` : ""}</td><td class="r">${fe(x.avant)}</td><td class="r">${x.apres === x.avant ? '<span class="pa-meta">inchangée</span>' : fe(x.apres)}</td></tr>`;
+    const rowT = x => `<tr><td>${esc(x.lib)}</td><td class="r">${num(x.avant, 4)}</td><td class="r">${num(x.apres, 4)}</td></tr>`;
+    let h = `<div class="pa-tw"><table class="pa-tbl"><thead><tr><th></th><th class="r">Avant</th><th class="r">Après</th></tr></thead><tbody>${A.lignes.map(row).join("")}</tbody></table></div>`;
+    if (A.tl.length) h += `<details class="pa-more" data-pk="aug-taux"${P.open.has("aug-taux") ? " open" : ""}><summary>Taux horaires (${A.tl.length})</summary><div class="pa-tw"><table class="pa-tbl"><thead><tr><th></th><th class="r">Avant</th><th class="r">Après</th></tr></thead><tbody>${A.tl.map(rowT).join("")}</tbody></table></div></details>`;
+    return h;
+  }
+  function augResume(A) {
+    const e0 = estimer([], A.mois, { aug: null, ponct: [] }), e1 = estimer([], A.mois, { aug: A, ponct: [] });
+    const dn = e0 && e1 ? r2(e1.netPaye - e0.netPaye) : null;
+    const det = [A.mAG ? "AG " + fe(A.mAG) + (A.plancherJoue ? " (plancher)" : "") : "", A.mAI ? "AI " + fe(A.mAI) : ""].filter(Boolean).join(" + ");
+    return `<p class="aug-tot"><b>${sEur(A.brutMois)}</b> brut par mois${dn != null ? `, environ <b>${sEur(dn)}</b> net payé` : ""}</p><p class="pa-hint">Salaire de base : ${det}. Sans compter les heures variables, qui montent aussi.</p>`;
+  }
+  function augFormVals(form) {
+    const v = n => String((form.querySelector('[name="' + n + '"]') || {}).value || "").trim();
+    return { mois: v("mois"), ag: parseNum(v("ag")), plancher: parseNum(v("plancher")), ai: parseNum(v("ai")) };
+  }
+  function augPreview(form) {
+    const box = form.querySelector(".aug-prev"); if (!box) return;
+    const a = augFormVals(form);
+    if (!isYM(a.mois) || (a.ag == null && a.ai == null)) { box.innerHTML = '<p class="pa-hint">Remplis le mois et au moins un pourcentage pour voir ce qui change.</p>'; return; }
+    const A = augCalc0(P.modele || {}, { mois: a.mois, ag: a.ag || 0, plancher: a.plancher || 0, ai: a.ai || 0 });
+    box.innerHTML = A.erreur ? `<p class="pa-hint">${esc(A.erreur)}</p>` : augResume(A) + augTable(A);
+  }
+  function augCardHTML() {
+    const m = P.modele || {}, a = m.augmentation, A = a ? augCalc(m) : null;
+    const val = x => x == null || x === "" || !N(x) ? "" : numIn(Number(x));
+    const champs = `<div class="pa-g2">
+        <label for="aug-mois">À partir de la paie de<input type="month" id="aug-mois" name="mois" value="${esc(a ? a.mois : "")}" placeholder="AAAA-MM"></label>
+        <label for="aug-ag">Augmentation générale (%)<input id="aug-ag" name="ag" inputmode="decimal" autocomplete="off" value="${esc(a ? val(a.ag) : "")}" placeholder="ex. 2,9"></label>
+        <label for="aug-pl">Plancher garanti (€)<input id="aug-pl" name="plancher" inputmode="decimal" autocomplete="off" value="${esc(a ? val(a.plancher) : "")}" placeholder="ex. 70"></label>
+        <label for="aug-ai">Augmentation individuelle (%)<input id="aug-ai" name="ai" inputmode="decimal" autocomplete="off" value="${esc(a ? val(a.ai) : "")}" placeholder="ex. 0,6"></label></div>`;
+    const prev = `<div class="aug-prev">${A && !A.erreur ? augResume(A) + augTable(A) : A && A.erreur ? `<p class="pa-hint">${esc(A.erreur)}</p>` : '<p class="pa-hint">Remplis le mois et au moins un pourcentage pour voir ce qui change.</p>'}</div>`;
+    const actions = `<div class="pa-actions"><button class="mini" type="submit">Enregistrer</button>${a ? '<button class="link-btn danger" type="button" data-pa="aug-retirer">Retirer</button>' : ""}</div><p class="form-msg" role="status"></p>`;
+    const form = `<form class="pa-form" data-pa-form="augm" novalidate>${champs}${prev}${actions}</form>`;
+    let h = '<section class="pa-card aug-card"><span class="eyebrow">Augmentation de salaire</span>';
+    if (!a) {
+      h += `<p class="pa-cap">Quand une augmentation est annoncée, note-la ici : les prévisions en tiennent compte à partir de la bonne paie.</p><details class="pa-more" data-pk="aug-f"${P.open.has("aug-f") ? " open" : ""}><summary>Prévoir une augmentation</summary>${form}</details>`;
+    } else {
+      h += `<h3>À partir de la paie ${esc(deMois(a.mois))}</h3>${form}`;
+      if (A && !A.erreur && nowYM() >= a.mois) h += `<p class="pa-hint">Quand ta paie ${esc(deMois(a.mois))} arrive, importe le bulletin dans « Bulletins » : il met tes taux à jour. Sinon, intègre l'augmentation toi-même aux taux du modèle.</p><div class="pa-actions"><button class="link-btn" type="button" data-pa="aug-integrer">Intégrer au modèle</button></div>`;
+      else h += '<p class="pa-hint">Les taux enregistrés plus bas ne changent pas : l\'augmentation est ajoutée au calcul à partir de ce mois. Quand tu importeras le bulletin qui la contient, tes taux seront mis à jour et elle ne sera plus ajoutée en plus.</p>';
+    }
+    return h + "</section>";
+  }
+
+  /* Carte « Primes ponctuelles » (Modèle) */
+  function ponctCardHTML() {
+    const ps = ((P.modele && P.modele.ponctuelles) || []).filter(p => p && isYM(p.mois)).slice().sort((a, b) => a.mois.localeCompare(b.mois));
+    const item = p => {
+      const n = calibre() ? ponctNet(p) : {}, ppv = p.type === "ppv";
+      const res = n.place != null ? "≈ " + fe(n.place) + " placés sur le PEE, sans impôt" : n.compte != null ? "≈ " + fe(n.compte) + " sur ton compte" + (ppv ? " après CSG et impôt" : " après cotisations et impôt") : "";
+      const tog = ppv ? `<button class="link-btn" type="button" data-pa="pp-pee" data-id="${esc(p.id)}">${p.pee ? "La verser sur mon compte" : "La placer sur le PEE"}</button>` : "";
+      return `<div class="pp-i"><span class="pp-t"><b>${esc(p.libelle || (ppv ? "Prime de partage de la valeur" : "Prime"))}</b><span class="pa-meta">Paie ${esc(deMois(p.mois))} · ${fe(N(p.montant))} brut · ${ppv ? (p.pee ? "PPV placée sur le PEE" : "PPV versée sur le compte") : "comme du salaire"}</span>${res ? `<span class="pp-res">${esc(res)}</span>` : ""}</span><span class="pa-actions">${tog}<button class="link-btn danger" type="button" data-pa="pp-retirer" data-id="${esc(p.id)}">Retirer</button></span></div>`;
+    };
+    const form = `<form class="pa-form" data-pa-form="ponct" novalidate>
+      <label for="pp-lib">Nom<input id="pp-lib" name="libelle" value="Prime de partage de la valeur" autocomplete="off"></label>
+      <div class="pa-g2"><label for="pp-mt">Montant brut (€)<input id="pp-mt" name="montant" inputmode="decimal" autocomplete="off" placeholder="ex. 4 500"></label>
+      <label for="pp-mois">Versée sur la paie de<input type="month" id="pp-mois" name="mois" placeholder="AAAA-MM"></label></div>
+      <label for="pp-type">Type<select id="pp-type" name="pptype"><option value="ppv">Prime de partage de la valeur (PPV) : sans cotisations</option><option value="salaire">Prime classique : cotisée comme du salaire</option></select></label>
+      <fieldset class="pp-pee"><legend>La PPV</legend><label class="pa-check"><input type="radio" name="pee" value="0" checked> <span>Versée sur mon compte<small>CSG/CRDS et impôt</small></span></label><label class="pa-check"><input type="radio" name="pee" value="1"> <span>Placée sur mon PEE<small>CSG/CRDS seulement, bloquée 5 ans</small></span></label></fieldset>
+      <div class="pa-actions"><button class="mini" type="submit">Ajouter la prime</button></div><p class="form-msg" role="status"></p></form>`;
+    let h = '<section class="pa-card pp-card"><span class="eyebrow">Primes ponctuelles</span>';
+    h += ps.length ? `<div class="pp-l">${ps.map(item).join("")}</div>` : '<p class="pa-cap">Une prime annoncée (PPV, prime exceptionnelle) : note-la pour la voir dans la prévision et le budget du bon mois.</p>';
+    h += `<details class="pa-more" data-pk="pp-f"${P.open.has("pp-f") ? " open" : ""}><summary>Ajouter une prime</summary>${form}</details>`;
+    h += '<p class="pa-hint">PPV : pas de cotisations jusqu\'à 6 000 € par an avec un accord d\'intéressement (3 000 € sinon), mais la CSG/CRDS reste due. Placée sur le PEE, elle échappe à l\'impôt.</p>';
+    return h + "</section>";
+  }
+
+  /* Écritures : augmentation et primes ponctuelles */
+  async function saveModeleAvec(maj, ok, form) {
+    if (!P.modele) { toast("Règle d'abord ton modèle de calcul."); return false; }
+    if (document.activeElement && form && form.contains(document.activeElement)) document.activeElement.blur();
+    const d = P.dirtyEl;
+    if (P.dirty === "modele" && (!d || !document.body.contains(d) || d === form || d.closest(".aug-card,.pp-card"))) { P.dirty = null; P.dirtyEl = null; }
+    const body = Object.assign(strip(P.modele), maj(clone(strip(P.modele))), { maj: new Date().toISOString(), majPar: "page" });
+    Object.keys(body).forEach(k => { if (body[k] === undefined) delete body[k]; });
+    if (form) paBusy(form, true);
+    const r = await run(() => S.db.doc("config/modele").set(body), ok);
+    if (form) paBusy(form, false);
+    return r;
+  }
+  async function saveAug(form) {
+    const a = augFormVals(form), msg = form.querySelector(".form-msg");
+    if (!isYM(a.mois)) { msg.textContent = "Choisis le mois de la première paie augmentée."; return; }
+    if ([a.ag, a.ai, a.plancher].some(x => x != null && (isNaN(x) || x < 0)) || !(N(a.ag) > 0 || N(a.ai) > 0)) { msg.textContent = "Indique l'augmentation en %, par exemple 2,9 (et 0,6 pour l'individuelle)."; return; }
+    const aug = { mois: a.mois, ag: N(a.ag), plancher: N(a.plancher), ai: N(a.ai), le: todayISO() };
+    const A = augCalc0(P.modele || {}, aug); if (A.erreur) { msg.textContent = A.erreur; return; }
+    P.open.delete("aug-f");
+    await saveModeleAvec(() => ({ augmentation: aug }), "Augmentation enregistrée", form);
+  }
+  async function savePonct(form) {
+    const fd = new FormData(form), msg = form.querySelector(".form-msg");
+    const mt = parseNum(String(fd.get("montant") || "")), mois = String(fd.get("mois") || "").trim(), type = String(fd.get("pptype") || "ppv"), lib = String(fd.get("libelle") || "").trim();
+    if (!(mt > 0)) { msg.textContent = "Indique le montant brut, par exemple 4500."; return; }
+    if (!isYM(mois)) { msg.textContent = "Choisis le mois de la paie qui la verse."; return; }
+    const p = { id: "pp" + Date.now().toString(36), libelle: lib || (type === "ppv" ? "Prime de partage de la valeur" : "Prime"), montant: mt, mois, type: type === "salaire" ? "salaire" : "ppv" };
+    if (p.type === "ppv") p.pee = String(fd.get("pee")) === "1";
+    P.open.delete("pp-f");
+    await saveModeleAvec(m => ({ ponctuelles: (Array.isArray(m.ponctuelles) ? m.ponctuelles : []).concat([p]) }), "Prime ajoutée", form);
+  }
+  /* Intégrer l'augmentation aux taux du modèle (quand la paie augmentée est arrivée) */
+  function augIntegrer(m) {
+    const A = augCalc(m); if (!A || A.erreur) return null;
+    const o = { fixes: clone(m.fixes || []), rubriques: clone(m.rubriques || []), valableDepuis: A.mois, augmentation: undefined };
+    Object.keys(A.fixes).forEach(i => { if (o.fixes[i]) o.fixes[i].montant = A.fixes[i]; });
+    o.rubriques.forEach(r => { if (A.taux[r.code] != null) r.taux = A.taux[r.code]; });
+    return o;
+  }
+  function estimer(fs, ym, opt) {
     if (!calibre()) return null;
+    opt = opt || {};
     const m = P.modele, c = m.cotis, q = sumQ(fs), lignes = [];
+    const A = opt.aug !== undefined ? opt.aug : augPour(ym), ponct = Array.isArray(opt.ponct) ? opt.ponct : ponctDe(ym);
     let B = 0, nonImp = 0, exo = 0;
     if (ym && String(ym).slice(5) === "12" && N(m.pompiers) > 0) { B += N(m.pompiers); lignes.push({ libelle: "Prime pompiers", montant: N(m.pompiers) }); }
-    for (const f of (Array.isArray(m.fixes) ? m.fixes : [])) { const mt = N(f.montant); if (!mt) continue; B += mt; if (f.imposable === false) nonImp += mt; lignes.push({ libelle: f.libelle, montant: mt }); }
+    for (const p of ponct) if (p.type !== "ppv") { const mt = N(p.montant); if (!mt) continue; B += mt; lignes.push({ libelle: p.libelle || "Prime", montant: mt }); }
+    (Array.isArray(m.fixes) ? m.fixes : []).forEach((f, i) => { const mt = A && A.fixes[i] != null ? A.fixes[i] : N(f.montant); if (!mt) return; B += mt; if (f.imposable === false) nonImp += mt; lignes.push({ libelle: f.libelle, montant: mt }); });
     for (const r of rubs()) {
       const qty = qtyOf(q, r); if (!qty) continue;
-      const t = r.unite === "€" ? 1 : N(r.taux), mt = r2(qty * t);
+      const t = r.unite === "€" ? 1 : (A && A.taux[r.code] != null ? A.taux[r.code] : N(r.taux)), mt = r2(qty * t);
       B += mt; if (r.exo) exo += mt; if (r.imposable === false) nonImp += mt;
       lignes.push({ code: r.code, libelle: r.libelle, base: qty, unite: r.unite, taux: r.unite === "€" ? null : t, montant: mt });
     }
@@ -2621,11 +2828,16 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const cot = ssr + csg + fixesC - reduc;
     const nonSoumis = (Array.isArray(m.nonSoumis) ? m.nonSoumis : []).filter(x => N(x.montant));
     const ns = nonSoumis.reduce((s, x) => s + N(x.montant), 0);
-    const net = B - cot + ns;
-    const imposable = B - cot + r2(csgBase * N(c.csgNonDed) / 100) + N(c.reintegration) - nonImp - r2(exo * N(c.hsNetFiscal) / 100);
+    /* PPV : hors cotisations ; sa CSG/CRDS est retenue dessus ; placée sur le PEE, elle ne passe ni par le net ni par l'impôt */
+    const ppv = ppvCalc(ponct.filter(p => p.type === "ppv"));
+    if (ppv) for (const x of ppv.items) lignes.push({ libelle: x.libelle + " (sans cotisations)", montant: x.montant, ppv: true });
+    const net = B - cot + ns + (ppv ? ppv.verse : 0);
+    const imposable = B - cot + r2(csgBase * N(c.csgNonDed) / 100) + N(c.reintegration) - nonImp - r2(exo * N(c.hsNetFiscal) / 100) + (ppv ? ppv.imp : 0);
     const pas = r2(Math.max(0, imposable) * N(m.tauxPAS));
-    return { lignes, brut: B, cot: { ssr, csg, fixes: fixesC, reduc, total: cot }, nonSoumis, ns, net, imposable, pas, netPaye: net - pas, inconnus: Object.keys(q).filter(k => !rubOf(k)) };
+    return { lignes, brut: B + (ppv ? ppv.montant : 0), cot: { ssr, csg, fixes: fixesC, reduc, total: cot }, nonSoumis, ns, net, imposable, pas, netPaye: net - pas, inconnus: Object.keys(q).filter(k => !rubOf(k)), aug: A, ppv };
   }
+  const ppvHint = p => `<p class="pa-hint">${[p.verse ? "Avec la prime de partage de la valeur : ≈ " + fe(p.verse) + " de plus après CSG/CRDS, avant impôt." : "", p.place ? "Prime de partage de la valeur placée sur ton PEE : ≈ " + fe(p.place) + ", sans impôt. Elle n'arrive pas sur ton compte." : ""].filter(Boolean).join(" ")}</p>`;
+  const augHint = A => `<p class="pa-hint">Augmentation comprise : salaire de base ${fe(A.base0)} → ${fe(A.newBase)}, taux horaires augmentés.</p>`;
   function paiePrevue(f) { if (isYM(f.paiePrevue)) return f.paiePrevue; const d = f.fin || f.debut; if (!d) return null; const dec = P.modele && isNum(P.modele.decalage) ? Number(P.modele.decalage) : 1; return addMonths(String(d).slice(0, 7), dec); }
   function decalageTxt() { const d = P.modele && isNum(P.modele.decalage) ? Number(P.modele.decalage) : 1; return d === 0 ? "payée le mois même" : d === 1 ? "payée le mois suivant" : "payée " + d + " mois après"; }
   function verifier(b) {
@@ -2659,7 +2871,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const m = new Map();
     for (const f of P.feuilles) { if (isPaid(f)) continue; const k = paiePrevue(f) || "?"; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }
     const last = sortedBulletins()[0];
-    const keys = Array.from(m.keys()).filter(isYM).sort();
+    const pm = ponctuelles().map(p => p.mois).filter(x => x >= nowYM() && (!last || !isYM(last.mois) || x > last.mois));
+    const keys = Array.from(m.keys()).filter(isYM).concat(pm).sort();
     const start = last && isYM(last.mois) ? addMonths(last.mois, 1) : keys[0];
     if (start) { const end = keys.length && keys[keys.length - 1] > start ? keys[keys.length - 1] : start; let ym = start, i = 0; while (ym <= end && i < 36) { if (!m.has(ym)) m.set(ym, []); ym = addMonths(ym, 1); i++; } }
     return Array.from(m.entries()).sort((a, b) => a[0] === "?" ? 1 : b[0] === "?" ? -1 : a[0].localeCompare(b[0])).map(e => ({ ym: e[0] === "?" ? null : e[0], fs: e[1].sort(asc) }));
@@ -2676,7 +2889,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const est = estimer(fs, ym);
     if (!est) return null;
     return { netPaye: r2(est.netPaye), statut: fs.some(f => f.prevision) ? "prevision" : "estimation",
-             detail: fs.length ? fs.map(f => f.libelle || "Feuille").join(" + ") : "Paie de base seulement, aucune feuille d'heures prévue" };
+             detail: (fs.length ? fs.map(f => f.libelle || "Feuille").join(" + ") : "Paie de base seulement, aucune feuille d'heures prévue") + (est.ppv && est.ppv.verse ? " · avec la prime de partage de la valeur" : "") };
   }
 
   /* Morceaux d'interface */
@@ -2696,6 +2909,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     rows += L("CSG / CRDS", "", "", -est.cot.csg);
     if (est.cot.fixes) rows += L("Mutuelle et prévoyance", "", "", -est.cot.fixes);
     if (est.cot.reduc) rows += L("Réduction heures sup. exonérées", "", "", est.cot.reduc);
+    if (est.ppv) { rows += L("CSG/CRDS sur la prime de partage", "", "", -est.ppv.csg); if (est.ppv.place) rows += L("Prime de partage placée sur le PEE", "", "", -est.ppv.place); }
     for (const x of est.nonSoumis) rows += L(esc(x.libelle), "", "", N(x.montant));
     rows += L("Net avant impôt", "", "", est.net, "tot");
     rows += L("Prélèvement à la source", num(est.imposable), pct(m.tauxPAS), -est.pas);
@@ -2712,6 +2926,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       h += `<details class="pa-more" data-pk="hero-det"${P.open.has("hero-det") ? " open" : ""}><summary>Détail du calcul</summary>${paLedgerHTML(est)}</details>`;
       const nMal = g.fs.reduce((t, f) => t + Object.keys(f.jours || {}).filter(d => (f.jours[d] || {}).type === "MAL").length, 0);
       if (nMal) h += `<p class="pa-hint">${pl(nMal, "jour", "jours")} de maladie : la CPAM te verse des indemnités à partir du 4e jour, à part. Elles sont retirées d'un bulletin, avec un mois de décalage, et ton panier devient une indemnité cotisée : un peu moins de net sur la paie.</p>`;
+      if (est.aug) h += augHint(est.aug);
+      if (est.ppv) h += ppvHint(est.ppv);
       if (g.ym && g.ym.slice(5) === "12" && !N(P.modele.pompiers)) h += '<p class="pa-hint">La prime pompiers est versée sur cette paie : montant inconnu, donc pas comptée. Mets-la dans Modèle quand tu la connais.</p>';
       if (est.inconnus.length) h += `<div class="pa-alert warn"><p>Ces quantités n'ont pas de taux dans le modèle et ne sont pas comptées : ${est.inconnus.map(esc).join(", ")}.</p></div>`;
     } else if (g.fs.length) {
@@ -2730,6 +2946,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     const meta = base ? "Aucun cycle ne se termine le mois d'avant : pas d'heures variables sur cette paie." : g.fs.map(f => esc(f.libelle || "Feuille")).join(" + ") + (enCours ? " · compte seulement les jours déjà remplis" : "");
     let body = est ? paLedgerHTML(est) : '<p class="pa-hint">Le calcul n’est pas encore réglé.</p>';
     body += g.fs.filter(f => f.note).map(f => `<p class="pa-hint">${esc(f.note)}</p>`).join("");
+    if (est && est.aug) body += augHint(est.aug);
+    if (est && est.ppv) body += ppvHint(est.ppv);
     return `<details class="pa-item${base ? "" : " wait"}" data-pk="${esc(key)}" ${P.open.has(key) ? "open" : ""}><summary><span class="pa-top"><span class="pa-title">${esc(g.ym ? monthLabel(g.ym) : "Mois à préciser")}</span>${pill}</span><span class="pa-trio"><span><span class="pa-lbl">Net estimé</span><span class="pa-v pa-estv">${est ? "≈ " + fe(est.netPaye) : "—"}</span></span><span><span class="pa-lbl">Brut</span><span class="pa-v">${est ? fe(est.brut) : "—"}</span></span><span><span class="pa-lbl">Impôt</span><span class="pa-v">${est ? fe(est.pas) : "—"}</span></span></span><span class="pa-meta">${meta}</span></summary><div class="pa-body">${body}</div></details>`;
   }
   function trioHTML(b, v) {
@@ -2899,6 +3117,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       const rows = (m.fixes || []).map(x => `<tr><td>${esc(x.libelle)}</td><td>mois</td><td class="r">${fe(x.montant)}</td></tr>`).join("") + rubs().map(r => `<tr><td>${esc(r.libelle)}</td><td>${esc(UNITS[r.unite] || "")}</td><td class="r">${r.unite === "€" ? "—" : num(r.taux, 4)}</td></tr>`).join("");
       return h + `<div class="pa-card"><div class="pa-tw"><table class="pa-tbl"><thead><tr><th>Rubrique</th><th>Unité</th><th class="r">Taux</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     }
+    h += augCardHTML() + ponctCardHTML();
     const dec = isNum(m.decalage) ? Number(m.decalage) : 1;
     h += `<div class="pa-card"><form class="pa-form" data-pa-form="modele" novalidate>
       <div class="pa-g2"><label for="mf-pas">Taux de prélèvement à la source (%)<input id="mf-pas" name="tauxPAS" inputmode="decimal" autocomplete="off" value="${esc(isNum(m.tauxPAS) ? numIn(Number(m.tauxPAS) * 100) : "")}" placeholder="ex. 9,8"></label>
@@ -3349,7 +3568,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     if (h > 0 && rubOf("HS_NE")) q.HS_NE = h;
     if (h > 0 && code === "R") { if (rubOf(INC)) q[INC] = h; const deja = j && (N((j.q || {})[RAP]) || hsvDe(j)); if (rubOf(RAP) && !deja) q[RAP] = RAPPEL_H.R; }
     let brut = 0;
-    for (const r of rubs()) { const qty = qtyOf(q, r); if (qty) brut += qty * (r.unite === "€" ? 1 : N(r.taux)); }
+    for (const r of rubs()) { const qty = qtyOf(q, r); if (qty) brut += qty * tauxR(r, iso); }
     brut = r2(brut);
     const b = sortedBulletins().find(x => isNum(x.brut) && isNum(x.netAvantImpot) && Number(x.brut) > 0);
     const net = b ? r2(brut * Number(b.netAvantImpot) / Number(b.brut)) : null, fr = r2(N(frais));
@@ -4045,7 +4264,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     delete q.FERIES; delete q[F233];
     const rf = rubOf(FER), r233 = rubOf(F233);
     let eur = 0; const parts = [];
-    for (const x of fer) { const tx = x.coef > 1 && r233 ? N(r233.taux) : rf ? N(rf.taux) * x.coef : 0; eur += x.h * tx; parts.push(num(x.h) + " h de férié" + (x.coef !== 1 ? " payées " + Math.round(x.coef * 100) + " %" : "")); }
+    for (const x of fer) { const tx = x.coef > 1 && r233 ? tauxR(r233, d) : rf ? tauxR(rf, d) * x.coef : 0; eur += x.h * tx; parts.push(num(x.h) + " h de férié" + (x.coef !== 1 ? " payées " + Math.round(x.coef * 100) + " %" : "")); }
     const pu = panierU(); if (pu) { eur += pu; parts.push("1 panier"); }
     return { eur: r2(eur), parts, ferie: fer.reduce((t, x) => t + x.h, 0) };
   }
@@ -4065,7 +4284,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     delete q.HS_EXO;
     if (rubOf(HAB)) q[HAB] = 1;
     const lignes = []; let brut = 0;
-    for (const r of rubs()) { const qty = qtyOf(q, r); if (!qty) continue; const mt = r2(qty * (r.unite === "€" ? 1 : N(r.taux))); brut += mt; lignes.push({ r, qty, mt }); }
+    for (const r of rubs()) { const qty = qtyOf(q, r); if (!qty) continue; const mt = r2(qty * tauxR(r, iso)); brut += mt; lignes.push({ r, qty, mt }); }
     const b = sortedBulletins().find(x => isNum(x.brut) && isNum(x.netAvantImpot) && Number(x.brut) > 0);
     return { lignes, brut: r2(brut), net: b ? r2(brut * Number(b.netAvantImpot) / Number(b.brut)) : null, enPlus: !repos && !chg };
   }
@@ -4672,6 +4891,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       : '<p class="imp-ctrl ok">✓ Toutes les heures et primes de tes feuilles sont payées.</p>';
     h += "<h4>Ce que je mets à jour</h4>" + (I.props.length ? `<div class="bul-props">${I.props.map(x => `<label class="pa-check"><input type="checkbox" data-bul-prop="${esc(x.id)}" ${I.non.has(x.id) ? "" : "checked"}> <span>${esc(bulPropTxt(x))}</span></label>`).join("")}</div>`
       : '<p class="pa-cap">Ton modèle est déjà à jour : les montants et les taux de ce bulletin sont les mêmes.</p>');
+    const augM = P.modele && P.modele.augmentation;
+    if (augM && b.mois >= augM.mois && I.props.some(x => x.k === "fixe" && /salaire de base/i.test(x.lib) && !I.non.has(x.id))) h += '<p class="pa-cap">Ton salaire de base a changé : l\'augmentation notée dans Modèle sera considérée comme faite et ne sera plus ajoutée en plus.</p>';
     h += '<p class="pa-cap">Ta paie dans le budget de ' + esc(monthLabel(addMonths(b.mois, 1)).toLowerCase()) + " prendra le vrai montant : " + fe(b.netPaye) + ".</p>";
     if (cands.length) h += `<fieldset class="bul-f"><legend>Feuilles payées sur ce bulletin</legend>${cands.map(f => `<label class="pa-check"><input type="checkbox" data-bul-lier="${esc(f.id)}" ${I.lier.has(f.id) ? "checked" : ""}> <span>${esc(f.libelle || "Feuille")}</span></label>`).join("")}</fieldset>`;
     h += `<div class="pa-actions"><button class="mini" type="button" data-bul="enregistrer">Enregistrer le bulletin</button><button class="mini ghost" type="button" data-bul="fermer">Annuler</button></div></div>`;
@@ -4713,6 +4934,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
         if (x.k === "zero") { const r = modele.rubriques.find(y => y.code === x.code); if (r) { r.taux = 0; r.nonPaye = b.mois; } }
       });
       if (taux) modele.valableDepuis = b.mois;
+      if (modele.augmentation && b.mois >= modele.augmentation.mois && props.some(x => x.k === "fixe" && /salaire de base/i.test(x.lib))) delete modele.augmentation;
       modele.maj = new Date().toISOString(); modele.majPar = "import";
     }
     /* Budget : la paie en fin de mois (et les lignes « à la paie » avec elle) ; reçue si la date est passée */
@@ -4811,6 +5033,10 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
       case "edit-bulletin": P.editBulletin = id; P.open.add("b:" + id); paClean(); break;
       case "cancel-edit-bulletin": P.editBulletin = null; paClean(); break;
       case "cancel-edit": case "cancel-modele": paClean(); break;
+      case "aug-retirer": await saveModeleAvec(() => ({ augmentation: undefined }), "Augmentation retirée", form); break;
+      case "aug-integrer": { const o = augIntegrer(P.modele); if (o) await saveModeleAvec(() => o, "Augmentation intégrée aux taux du modèle", null); break; }
+      case "pp-retirer": await saveModeleAvec(m => ({ ponctuelles: (m.ponctuelles || []).filter(p => p.id !== id) }), "Prime retirée", null); break;
+      case "pp-pee": await saveModeleAvec(m => ({ ponctuelles: (m.ponctuelles || []).map(p => p.id === id ? Object.assign({}, p, { pee: !p.pee }) : p) }), "C'est noté", null); break;
       case "ask-del": { const box = el.closest(".pa-actions"), c = box && box.nextElementSibling; if (c && c.classList.contains("pa-confirm")) c.hidden = false; break; }
       case "no-del": { const c = el.closest(".pa-confirm"); if (c) c.hidden = true; break; }
       case "del-feuille": { const ok = await run(() => S.db.doc("feuilles/" + id).delete(), "Feuille supprimée"); if (ok) { P.open.delete("f:" + id); paClean(); } break; }
@@ -4937,6 +5163,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   document.addEventListener("input", function (e) {
     const form = e.target.closest && e.target.closest("form[data-pa-form]"); if (!form) return;
     paMarkDirty(form);
+    if (form.dataset.paForm === "augm") augPreview(form);
     if (form.dataset.paForm === "jour" && HS.some(c => e.target.name === "q:" + c)) syncAuto(form);
     if (e.target.name === "pao_debut" || e.target.name === "pao_fin") { const box = e.target.closest(".pa-paobox"); if (box) paoSync(box); }
     if (form.dataset.paForm === "bulletin" && !form.dataset.id && e.target.name === "mois") {
@@ -4944,6 +5171,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     }
   });
   document.addEventListener("change", function (e) {
+    if (e.target && e.target.name === "pptype") { const fm = e.target.closest("form"), box = fm && fm.querySelector(".pp-pee"); if (box) box.hidden = e.target.value !== "ppv"; return; }
     if (e.target && /^rp_/.test(e.target.name || "")) {
       if (!P.rp) return;
       if (e.target.name === "rp_date" && e.target.value) {
@@ -4965,6 +5193,8 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
     e.preventDefault();
     const k = form.dataset.paForm;
     if (k === "compteurs") { saveCompteurs(form); return; }
+    if (k === "augm") { saveAug(form); return; }
+    if (k === "ponct") { savePonct(form); return; }
     if (k === "feuille") saveFeuille(form); else if (k === "bulletin") saveBulletin(form); else if (k === "modele") saveModele(form); else if (k === "jour") { const ae = document.activeElement, box = ae && ae.closest && ae.closest(".pa-paobox"); if (box) paoAdd(form, box); else saveJour(form); }
   });
   document.addEventListener("toggle", function (e) {
@@ -5301,7 +5531,7 @@ details.lgroup[open] > summary { margin-bottom: 6px; }
   })();
 
   /* ================= Version hors ligne : réglages, bienvenue, sauvegarde, premier mois, lignes du budget ================= */
-  var APP_VERSION = "1.16";
+  var APP_VERSION = "1.17";
   var ROULEMENT_TYPE = {"jours": ["1", "1", "2", "2", "2", "JNT", "R", "R", "JNT", "1", "1", "3", "3", "3", "JNT", "R", "JNT", "JN", "1", "2", "2", "3", "3", "JNT", "R", "JNT", "1", "1", "2", "2", "3", "3", "JNT", "JNT", "R"], "libelles": {"1": "1 · 6h–14h", "2": "2 · 14h–22h", "3": "3 · 22h–6h", "JN": "JN", "JNT": "JNT", "R": "R"}};
   var MODELE_VIERGE = {"decalage": 1, "rubriques": [{"code": "HS_NE", "libelle": "Heures sup. 25 % non exonérées", "unite": "h", "taux": 0}, {"code": "HS_EXO", "exo": true, "libelle": "Heures sup. 25 % exonérées", "unite": "h", "taux": 0}, {"code": "PAO", "libelle": "Heures de PAO", "unite": "h", "taux": 0}, {"code": "INCOMMODES", "libelle": "Heures incommodes 66 %", "unite": "h", "taux": 0}, {"code": "RAPPEL", "libelle": "Heures de rappel", "unite": "h", "taux": 0}, {"code": "APPEL", "libelle": "Heures d'appel", "unite": "h", "taux": 0}, {"code": "FERIES", "libelle": "Jours fériés payés 100 %", "unite": "h", "taux": 0}, {"code": "FERIES_233", "libelle": "Jours fériés payés 233 % (Noël, jour de l'an)", "unite": "h", "taux": 0}, {"code": "PENIBLES", "libelle": "Travaux pénibles 20 %", "unite": "h", "taux": 0}, {"code": "HABILLAGE", "libelle": "Habillage / déshabillage", "unite": "u", "taux": 0}, {"code": "REMPLACEMENT", "controle": false, "libelle": "Jours de remplacement", "unite": "jour", "taux": 0}, {"code": "QUART_HS", "derive": ["HS_NE", "HS_EXO"], "libelle": "Prime de quart sur heures sup.", "unite": "h", "taux": 0}, {"code": "RET_QUART", "derive": ["INCOMMODES"], "libelle": "Retenue quart", "unite": "h", "taux": 0}, {"code": "TF", "libelle": "Tickets flexibilité (8 h par TF)", "unite": "h", "taux": 0}], "fixes": [{"libelle": "Salaire de base", "montant": 0}, {"libelle": "Prime d'ancienneté", "montant": 0}, {"libelle": "Prime de transport P/I", "montant": 0}, {"libelle": "Prime de quart", "montant": 0}, {"libelle": "Prime mensuelle", "montant": 0}, {"imposable": false, "libelle": "Forfait prime de panier", "montant": 0}], "nonSoumis": [{"libelle": "Prime de transport NP/NI", "montant": 0}, {"libelle": "Prime panier non passible", "montant": 0}], "cotis": {"csgAjout": 0, "csgAssiette": 98.25, "csgDed": 6.8, "csgNonDed": 2.9, "deplafonnee": 0.4, "fixes": 0, "hsNetFiscal": 93.32, "pass": 4005, "plafonnee": 11.61, "reducHS": 10.66, "reintegration": 0, "t2": 8.45}, "tauxPAS": 0};
   var PROFIL = null;
